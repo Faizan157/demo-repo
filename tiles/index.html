@@ -138,6 +138,7 @@
   .member div small{color:var(--muted)}
   .sheet .row2{display:flex;gap:8px;margin-top:16px}
   .sheet .row2 button{flex:1}
+  .sheet .note{color:var(--muted);font-size:13px;margin:8px 0 0;line-height:1.35}
   .toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#34323d;padding:10px 16px;border-radius:20px;font-size:14px;z-index:20}
 </style>
 </head>
@@ -242,6 +243,10 @@ const FIREBASE_CONFIG = {
   projectId: "project-2684398761616156345",
   appId: "1:55703368759:web:55721214559c92b58ffbb2"
 };
+// Notifications: the Cloudflare Worker's address (see SETUP-notifications.md) and the
+// public push key (its private half is only in the Worker). Leave NOTIFY_URL empty to turn notifications off.
+const NOTIFY_URL = '';
+const VAPID_PUBLIC = 'BJWUYcwK8zptIpufNRECNV64rwUPhxCw4fbNtAnbSVI_syrix2pxXGcBLS6Cd4ebu6PdIxnm2QUwabOQC-bH7NM';
 /* ====================== */
 
 const $ = id => document.getElementById(id);
@@ -585,6 +590,7 @@ async function enterChat(){
       });
     }));
     status('');
+    clearAlerts(); refreshPush();
   } catch(e) { status('Can\'t connect. Check your internet.'); }
 }
 
@@ -727,6 +733,7 @@ async function send(){
   try {
     await sendRaw({ x: text });
     fb.d.set(R('typing/' + me), null).catch(()=>{}); lastTypingSent = 0;
+    notifyOthers();
   } catch(e) { toast('Not sent. Check your connection.'); $('input').value = text; grow(); }
   $('input').focus();
 }
@@ -769,10 +776,29 @@ function openMembers(){
   const row = document.createElement('div'); row.className = 'row2';
   const addBtn = document.createElement('button'); addBtn.textContent = 'Create login code';
   row.appendChild(addBtn);
+  const rowN = document.createElement('div'); rowN.className = 'row2';
+  const nBtn = document.createElement('button'); nBtn.className = 'ghost';
+  const note = document.createElement('p'); note.className = 'note';
+  const drawN = () => {
+    const st = pushState();
+    nBtn.textContent = st === 'on' ? 'Notifications: on (tap to turn off)' : 'Turn on notifications';
+    nBtn.disabled = st === 'unsupported' || st === 'off-config';
+    note.textContent = st === 'unsupported' ? 'Notifications need iOS 16.4 or newer, with Tiles opened from your Home Screen.'
+      : st === 'blocked' ? 'Notifications are blocked. Turn them on in Settings, then Notifications, then Tiles.'
+      : st === 'off-config' ? 'Notifications aren\'t set up yet.'
+      : 'Alerts look like game reminders. They never show names or messages.';
+  };
+  nBtn.onclick = async () => {
+    nBtn.disabled = true;
+    try { if (pushState() === 'on') await disablePush(); else await enablePush(); }
+    catch(e) { toast('Couldn\'t change notifications.'); }
+    drawN();
+  };
+  drawN(); rowN.appendChild(nBtn);
   const row3 = document.createElement('div'); row3.className = 'row2';
   const out = document.createElement('button'); out.className = 'ghost'; out.textContent = 'Log out of this phone';
   row3.appendChild(out);
-  add.append(inp, err, row, row3); sh.appendChild(add);
+  add.append(inp, err, row, rowN, note, row3); sh.appendChild(add);
   addBtn.onclick = async () => {
     const n = inp.value.trim(); if (!n) { err.textContent = 'Type their name first.'; return; }
     addBtn.disabled = true; err.textContent = 'Creating…';
@@ -784,8 +810,70 @@ function openMembers(){
     } catch(e) { err.textContent = 'Couldn\'t add them. Check your connection.'; }
     addBtn.disabled = false;
   };
-  out.onclick = () => { if (confirm('Log out? You\'ll need your login code to get back in on this phone.')) { store.del('sess'); veil.remove(); lock(); } };
+  out.onclick = async () => {
+    if (!confirm('Log out? You\'ll need your login code to get back in on this phone.')) return;
+    await disablePush().catch(()=>{});
+    store.del('sess'); veil.remove(); lock();
+  };
   veil.appendChild(sh); document.body.appendChild(veil);
+}
+
+/* ================= Notifications ================= */
+// Each phone keeps its push subscription at push/{deviceId}, encrypted with the group key,
+// so only members can read where to send. After sending a message, the sender's phone
+// asks the Worker to ping everyone else who isn't online right now.
+const swReady = ('serviceWorker' in navigator) ? navigator.serviceWorker.register('sw.js').catch(() => null) : Promise.resolve(null);
+const deviceId = () => { let d = store.get('dev'); if (!d) { d = newId(); store.set('dev', d); } return d; };
+const unb64u = s => unb64(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
+function pushState(){
+  if (!NOTIFY_URL) return 'off-config';
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
+  if (Notification.permission === 'denied') return 'blocked';
+  return Notification.permission === 'granted' && store.get('push') === '1' ? 'on' : 'off';
+}
+async function savePush(sub){
+  await fb.d.set(R('push/' + deviceId()), { ...(await sealJSON(gk, { m: me, s: sub.toJSON() })), t: fb.d.serverTimestamp() });
+}
+async function enablePush(){
+  if (await Notification.requestPermission() !== 'granted') return;
+  const reg = await swReady; if (!reg) throw new Error('no service worker');
+  await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.getSubscription() ||
+    await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: unb64u(VAPID_PUBLIC) });
+  await savePush(sub); store.set('push', '1'); toast('Notifications on');
+}
+async function disablePush(){
+  store.del('push');
+  if (fb) await fb.d.set(R('push/' + deviceId()), null).catch(()=>{});
+  const reg = await swReady; const sub = reg && await reg.pushManager.getSubscription();
+  if (sub) await sub.unsubscribe().catch(()=>{});
+}
+async function refreshPush(){
+  // Re-save on every visit: subscriptions can change, and this keeps the record current.
+  try {
+    if (pushState() !== 'on') return;
+    const reg = await swReady; const sub = reg && await reg.pushManager.getSubscription();
+    if (sub && gk) await savePush(sub);
+  } catch(e) {}
+}
+function clearAlerts(){
+  if (navigator.clearAppBadge) navigator.clearAppBadge().catch(()=>{});
+  swReady.then(reg => reg && reg.getNotifications && reg.getNotifications().then(ns => ns.forEach(n => n.close()))).catch(()=>{});
+}
+let lastNotify = 0;
+async function notifyOthers(){
+  if (!NOTIFY_URL || !fb || !gk || Date.now() - lastNotify < 30000) return; // at most one ping per 30s per sender
+  const my = session;
+  try {
+    const all = (await fb.d.get(R('push'))).val() || {};
+    const subs = [];
+    for (const box of Object.values(all)) {
+      try { const r = await openJSON(gk, box); if (r.m !== me && !online(r.m)) subs.push(r.s); } catch(e) {}
+    }
+    if (!subs.length || my !== session) return;
+    lastNotify = Date.now();
+    fetch(NOTIFY_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ subs }) }).catch(()=>{});
+  } catch(e) {}
 }
 
 /* Lock / hide */
@@ -798,7 +886,7 @@ function lockMemory(){
   $('msgs').textContent = '';
 }
 function lock(){
-  session++;
+  session++; lastNotify = 0;
   subs.forEach(u => { try { u(); } catch(e){} }); subs = [];
   timers.forEach(clearInterval); timers = [];
   if (fb && me) { fb.d.set(R('presence/' + me), null).catch(()=>{}); fb.d.set(R('typing/' + me), null).catch(()=>{}); }

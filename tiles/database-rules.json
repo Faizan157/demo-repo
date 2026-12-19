@@ -1,0 +1,57 @@
+{
+  "rules": {
+    "groups": {
+      "$group": {
+        ".read": "auth != null",
+        "meta": {
+          ".write": "auth != null && !data.exists()",
+          ".validate": "newData.hasChildren(['c', 'iv']) && newData.child('c').isString() && newData.child('c').val().length < 2000"
+        },
+        "members": {
+          "$lookup": {
+            ".write": "auth != null && !data.exists()",
+            ".validate": "newData.hasChildren(['m', 'k']) && newData.child('m').isString() && newData.child('m').val().length < 40"
+          }
+        },
+        "roster": {
+          "$mid": {
+            ".write": "auth != null && !data.exists()",
+            ".validate": "newData.hasChildren(['c', 'iv']) && newData.child('c').isString() && newData.child('c').val().length < 2000"
+          }
+        },
+        "messages": {
+          "$msg": {
+            ".write": "auth != null && !data.exists()",
+            ".validate": "newData.hasChildren(['c', 'iv', 't']) && newData.child('c').isString() && newData.child('c').val().length < 12000 && newData.child('iv').isString()"
+          }
+        },
+        "presence": {
+          "$mid": {
+            ".write": "auth != null",
+            ".validate": "newData.isNumber()"
+          }
+        },
+        "typing": {
+          "$mid": {
+            ".write": "auth != null",
+            ".validate": "newData.isNumber()"
+          }
+        },
+        "push": {
+          "$dev": {
+            ".write": "auth != null",
+            ".validate": "!newData.exists() || (newData.hasChildren(['c', 'iv']) && newData.child('c').isString() && newData.child('c').val().length < 2000 && newData.child('iv').isString())"
+          }
+        },
+        "reactions": {
+          "$msg": {
+            "$mid": {
+              ".write": "auth != null",
+              ".validate": "newData.isString() && newData.val().length <= 16"
+            }
+          }
+        }
+      }
+    }
+  }
+}
