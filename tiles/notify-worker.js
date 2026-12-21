@@ -11,6 +11,8 @@
 //   VAPID_PRIVATE  (secret)  private key
 //   VAPID_SUBJECT  (text, optional) a mailto: or https: contact, default below
 //   ALLOWED_ORIGIN (text, optional) your Netlify address, e.g. https://example.netlify.app
+//   TURN_KEY_ID, TURN_KEY_TOKEN (optional) a Cloudflare Realtime TURN key, so calls
+//                  connect on mobile data too. Without them, GET /ice returns STUN only.
 
 const PUSH_HOSTS = [/^web\.push\.apple\.com$/, /^fcm\.googleapis\.com$/, /^updates\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/];
 const MAX_SUBS = 10;
@@ -25,6 +27,7 @@ export default {
       'Access-Control-Allow-Headers': 'Content-Type',
     };
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (new URL(req.url).pathname === '/ice') return Response.json({ iceServers: await iceServers(env) }, { headers: { ...cors, 'Cache-Control': 'no-store' } });
     if (req.method !== 'POST') return new Response('ok', { headers: cors });
     if (!allowed) return new Response('forbidden', { status: 403, headers: cors });
 
@@ -36,13 +39,27 @@ export default {
       try {
         const url = new URL(s.endpoint);
         if (url.protocol !== 'https:' || !PUSH_HOSTS.some(r => r.test(url.hostname))) return 'skipped';
-        const res = await sendPush(s, JSON.stringify({ n: 1 }), env);
+        const res = await sendPush(s, JSON.stringify(body.kind === 'call' ? { n: 1, c: 1 } : { n: 1 }), env);
         return res.status === 404 || res.status === 410 ? 'gone' : res.ok ? 'sent' : 'error ' + res.status;
       } catch (e) { return 'error'; }
     }));
     return Response.json({ results }, { headers: cors });
   }
 };
+
+/* ---------- Call connection servers ---------- */
+async function iceServers(env) {
+  const stun = [{ urls: 'stun:stun.cloudflare.com:3478' }];
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_TOKEN) return stun;
+  try {
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID}/credentials/generate-ice-servers`, {
+      method: 'POST', headers: { Authorization: `Bearer ${env.TURN_KEY_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ttl: 86400 }),
+    });
+    const d = await r.json();
+    return d.iceServers ? [].concat(d.iceServers) : stun;
+  } catch (e) { return stun; }
+}
 
 /* ---------- Web Push (RFC 8291 aes128gcm + RFC 8292 VAPID) ---------- */
 const te = new TextEncoder();

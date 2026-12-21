@@ -15,7 +15,8 @@ self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('push', e => {
   // iPhone requires a visible notification for every push, so always show one.
   // The push carries no message text: the alert only looks like a game reminder.
-  const body = LINES[Math.floor(Math.random() * LINES.length)];
+  let data = {}; try { data = e.data ? e.data.json() : {}; } catch (err) {}
+  const body = data.c ? 'A live challenge just started ⏱ Join now!' : LINES[Math.floor(Math.random() * LINES.length)];
   e.waitUntil(Promise.all([
     self.registration.showNotification('Tiles', { body, tag: 'tiles', icon: 'icon-180.png' }),
     self.navigator && self.navigator.setAppBadge ? self.navigator.setAppBadge(1).catch(() => {}) : null,

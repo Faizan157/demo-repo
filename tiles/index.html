@@ -141,6 +141,45 @@
   .viewer{position:fixed;inset:0;z-index:30;background:#000;display:flex;align-items:center;justify-content:center}
   .viewer img{max-width:100%;max-height:100%;object-fit:contain}
   .viewer button{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:12px;background:rgba(255,255,255,.18);color:#fff}
+  .cbtn{background:var(--bubble);color:var(--text);width:36px;height:36px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  #callBanner{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#1f3d2a;color:#bdf5cd;font-size:14px}
+  #callBanner span{flex:1}
+  #callBanner button{background:#3ccf5a;color:#0c2414;padding:6px 14px}
+  #micBtn{width:38px;height:38px;border-radius:50%;padding:0;background:var(--bubble);color:var(--text);flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  #recBar{display:flex;align-items:center;gap:10px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--chat)}
+  #recBar .dot{width:10px;height:10px;border-radius:50%;background:#ff5a52;animation:blink 1s infinite}
+  #recTime{flex:1;font-variant-numeric:tabular-nums}
+  #recCancel{background:var(--bubble);color:var(--text)}
+  .menu{position:fixed;z-index:9;background:#2c2a33;border-radius:16px;padding:6px;display:flex;flex-direction:column;box-shadow:0 8px 30px rgba(0,0,0,.5)}
+  .menu button{background:none;color:var(--text);text-align:left;font-weight:600;padding:12px 16px}
+  .aud{display:flex;align-items:center;gap:10px;min-width:170px}
+  .aud button{width:34px;height:34px;border-radius:50%;padding:0;background:rgba(255,255,255,.18);color:#fff;font-size:14px;flex-shrink:0}
+  .aud .bar{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}
+  .aud .bar i{display:block;height:100%;width:0;background:#fff}
+  .aud small{font-size:12px;opacity:.85;font-variant-numeric:tabular-nums}
+  .vid{position:relative;display:flex;align-items:center;justify-content:center;border-radius:16px;background:#000;color:#fff;cursor:pointer;overflow:hidden}
+  .vid b{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-size:20px}
+  .vid small{position:absolute;left:10px;bottom:8px;font-size:12px}
+  .viewer video{max-width:100%;max-height:100%}
+  .full{position:fixed;inset:0;z-index:26;background:#000;display:flex;flex-direction:column}
+  .full video{flex:1;min-height:0;width:100%;object-fit:cover;background:#111}
+  .full .bar{display:flex;justify-content:center;align-items:center;gap:22px;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
+  .full .top{position:absolute;top:calc(env(safe-area-inset-top) + 10px);left:12px;right:12px;display:flex;justify-content:space-between;color:#fff;z-index:2}
+  .full .top button{background:rgba(255,255,255,.18);color:#fff}
+  .round{width:60px;height:60px;border-radius:50%;padding:0;background:rgba(255,255,255,.18);color:#fff;font-size:14px;display:flex;align-items:center;justify-content:center}
+  .round.rec{background:#ff5a52;width:72px;height:72px}
+  .round.rec.on{border-radius:18px;width:56px;height:56px;margin:8px}
+  .round.end{background:#ff3b30}
+  .round.off{background:#fff;color:#000}
+  #callGrid{flex:1;min-height:0;display:grid;gap:4px;padding:calc(env(safe-area-inset-top) + 56px) 4px 0;grid-template-columns:1fr}
+  #callGrid.two{grid-template-rows:1fr 1fr}
+  .tile{position:relative;background:#1d1c23;border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center;min-height:0}
+  .tile video{width:100%;height:100%;object-fit:cover}
+  .tile .av{width:84px;height:84px;font-size:34px}
+  .tile span{position:absolute;left:10px;bottom:8px;color:#fff;font-size:13px;font-weight:600;text-shadow:0 1px 3px #000}
+  #selfView{position:absolute;right:12px;bottom:calc(110px + env(safe-area-inset-bottom));width:96px;height:128px;border-radius:12px;object-fit:cover;background:#222;z-index:3;transform:scaleX(-1)}
+  #callInfo{text-align:center;color:#fff;font-size:15px}
+  #callInfo small{display:block;color:#bbb;font-variant-numeric:tabular-nums}
   #sendBtn{width:38px;height:38px;border-radius:50%;padding:0;background:var(--mine);color:#fff;font-size:20px;flex-shrink:0}
   #status{color:var(--muted);font-size:13px;text-align:center;padding:6px}
 
@@ -239,18 +278,24 @@
       <div class="stack" id="stack"></div>
       <div class="gtitle"><b id="gTitle">Chat</b><small id="gSub"></small></div>
     </button>
+    <button class="cbtn" id="voiceCallBtn" aria-label="Voice call"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></button>
+    <button class="cbtn" id="videoCallBtn" aria-label="Video call"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="12" height="12" rx="2"/><path d="M15 10l6-3v10l-6-3z"/></svg></button>
     <button class="iconbtn" id="hideBtn">Hide</button>
   </div>
+  <div id="callBanner" hidden><span id="callBannerText"></span><button id="joinBtn">Join</button></div>
   <div id="status" hidden></div>
   <div id="msgs"></div>
   <div id="typingRow" hidden><span class="tdots"><i></i><i></i><i></i></span><span id="typingText"></span></div>
   <div id="replyBar" hidden><div id="replyText"></div><button id="replyX" aria-label="Cancel reply">&#10005;</button></div>
   <div class="composer">
-    <button id="photoBtn" class="att" aria-label="Send a photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <button id="plusBtn" class="att" aria-label="Attach"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button id="photoBtn" class="att" aria-label="Send a photo" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
     <input id="photoIn" type="file" accept="image/*" hidden>
     <textarea id="input" rows="1" placeholder="Message" maxlength="2000"></textarea>
-    <button id="sendBtn" aria-label="Send">&#8593;</button>
+    <button id="micBtn" aria-label="Record a voice message"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <button id="sendBtn" aria-label="Send" hidden>&#8593;</button>
   </div>
+  <div id="recBar" hidden><button id="recCancel">Cancel</button><i class="dot"></i><span id="recTime">0:00</span><button id="recSend">Send</button></div>
 </section>
 
 <script type="module">
@@ -601,6 +646,7 @@ async function enterChat(){
     const beat = () => d.set(pres, d.serverTimestamp()).catch(()=>{});
     beat(); timers.push(setInterval(beat, 30000), setInterval(() => { drawHeader(); drawTyping(); }, 5000));
     // reactions
+    watchCall(my);
     subs.push(d.onValue(R('reactions'), s => { reactions = s.val() || {}; Object.keys(rowByKey).forEach(drawReacts); }));
     // messages
     const q = d.query(R('messages'), d.limitToLast(400));
@@ -671,6 +717,23 @@ function addMessage(key, m, ts){
     ph.onclick = () => { const img = ph.querySelector('img'); if (img && Date.now() - lastPick > 700) openViewer(img.src); };
     bub.appendChild(ph);
     if (io) io.observe(ph); else loadPhoto(ph);
+  } else if (m.a && m.a.id) {
+    bub.className = 'bub'; bub.appendChild(audioPlayer(m.a));
+  } else if (m.v && m.v.id) {
+    bub.className = 'bub photo';
+    const v = document.createElement('div'); v.className = 'vid';
+    const w = +m.v.w || 3, h = +m.v.h || 4, dw = Math.min(220, 280 * w / h);
+    v.style.width = dw + 'px'; v.style.height = (dw * h / w) + 'px';
+    const pl = document.createElement('b'); pl.textContent = '▶';
+    const du = document.createElement('small'); du.textContent = 'Video · ' + fmtDur(m.v.d);
+    v.append(pl, du);
+    v.onclick = async () => {
+      if (Date.now() - lastPick < 700) return;
+      pl.textContent = '…';
+      const url = await loadFile(m.v); pl.textContent = '▶';
+      if (url) openViewer(url, true); else du.textContent = 'Video unavailable';
+    };
+    bub.appendChild(v);
   } else {
     bub.className = 'bub' + (onlyEmoji(m.x) ? ' big' : ''); bub.textContent = m.x;
   }
@@ -759,7 +822,7 @@ function openPicker(row, key){
   let y = r.top - p.offsetHeight - 8; if (y < 60) y = r.bottom + 8;
   p.style.left = x + 'px'; p.style.top = y + 'px';
 }
-function closeOverlays(){ document.querySelectorAll('.veil,.picker').forEach(e => e.remove()); document.querySelectorAll('.row.sel').forEach(r => r.classList.remove('sel')); }
+function closeOverlays(){ document.querySelectorAll('.veil,.picker,.menu').forEach(e => e.remove()); document.querySelectorAll('.row.sel').forEach(r => r.classList.remove('sel')); }
 async function react(key, e){
   if (!fb) return;
   const cur = (reactions[key] || {})[me];
@@ -789,7 +852,7 @@ $('input').addEventListener('keydown', e => {
   if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); send(); }
 });
 let lastTypingSent = 0;
-function grow(){ const t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }
+function grow(){ const t = $('input'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; drawSend(); }
 $('input').addEventListener('input', () => {
   grow();
   if (!fb || !me) return;
@@ -802,7 +865,7 @@ $('input').addEventListener('focus', () => setTimeout(() => { $('msgs').scrollTo
 
 /* Replies */
 let replyTo = null, msgByKey = {}, lastPick = 0;
-const snippet = m => m.p ? 'Photo' : String(m.x || '');
+const snippet = m => m.p ? 'Photo' : m.a ? 'Voice message' : m.v ? 'Video' : String(m.x || '');
 function startReply(key){
   const m = msgByKey[key]; if (!m) return;
   replyTo = { k: key, u: m.u, x: snippet(m).slice(0, 120) };
@@ -855,15 +918,18 @@ async function loadPhoto(ph){
     const img = new Image(); img.alt = 'Photo'; img.src = url; ph.textContent = ''; ph.appendChild(img);
   } catch(e) { if (my === session) ph.textContent = 'Photo unavailable'; }
 }
-function openViewer(src){
+function openViewer(src, isVideo){
   const v = document.createElement('div'); v.className = 'viewer';
-  const img = new Image(); img.src = src; img.alt = 'Photo';
+  let img;
+  if (isVideo) { img = document.createElement('video'); img.src = src; img.controls = true; img.autoplay = true; img.playsInline = true; }
+  else { img = new Image(); img.src = src; img.alt = 'Photo'; }
   const x = document.createElement('button'); x.textContent = 'Close';
   v.onclick = e => { if (e.target !== img) v.remove(); };
   v.append(img, x); document.body.appendChild(v);
 }
 function clearMedia(){
   document.querySelectorAll('.viewer').forEach(v => v.remove());
+  players.forEach(a => { try { a.pause(); } catch(e) {} }); players = [];
   blobUrls.forEach(u => URL.revokeObjectURL(u)); blobUrls = []; imgCache = {};
 }
 async function shrink(file){
@@ -898,6 +964,401 @@ async function sendPhoto(file){
 $('photoBtn').onclick = () => $('photoIn').click();
 $('photoBtn').addEventListener('mousedown', e => e.preventDefault());
 $('photoIn').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendPhoto(f); };
+
+/* ================= Voice and video messages ================= */
+// Recorded on the phone, encrypted with the group key in 600 KB pieces at files/{id}/{n},
+// then a message {x:'', a|v: {id, n, t: type, d: seconds, w, h}} points to them.
+const fmtDur = d => { d = Math.max(0, Math.round(+d || 0)); return Math.floor(d / 60) + ':' + String(d % 60).padStart(2, '0'); };
+const CHUNK = 600000;
+const pickType = list => (window.MediaRecorder && MediaRecorder.isTypeSupported) ? (list.find(t => MediaRecorder.isTypeSupported(t)) || '') : '';
+let players = [];
+async function loadFile(f){
+  const key = 'f:' + f.id; if (imgCache[key]) return imgCache[key];
+  const my = session;
+  try {
+    const n = Math.max(1, Math.min(+f.n || 1, 20));
+    const parts = await Promise.all([...Array(n)].map(async (_, i) => {
+      const s = await fb.d.get(R(`files/${f.id}/${i}`)); if (!s.exists()) throw new Error('missing');
+      return open_(gk, s.val());
+    }));
+    if (my !== session) return null;
+    const url = URL.createObjectURL(new Blob(parts, { type: String(f.t || '') }));
+    imgCache[key] = url; blobUrls.push(url); return url;
+  } catch(e) { return null; }
+}
+async function sendFile(kind, blob, meta){
+  if (!fb || !gk) return;
+  const my = session, r = replyTo;
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  if (bytes.length > 8e6) { toast('Too long to send.'); return; }
+  status(kind === 'v' ? 'Sending video…' : 'Sending voice message…');
+  try {
+    const id = newId(), n = Math.ceil(bytes.length / CHUNK);
+    for (let i = 0; i < n; i++) {
+      await fb.d.set(R(`files/${id}/${i}`), await seal(gk, bytes.subarray(i * CHUNK, (i + 1) * CHUNK)));
+      if (my !== session) return;
+    }
+    await sendRaw({ x: '', [kind]: { id, n, t: blob.type, ...meta }, ...(r ? { r } : {}) });
+    if (replyTo === r) clearReply();
+    notifyOthers();
+  } catch(e) { if (my === session) toast('Not sent. Try again.'); }
+  if (my === session) status('');
+}
+function audioPlayer(a){
+  const wrap = document.createElement('div'); wrap.className = 'aud';
+  const b = document.createElement('button'); b.textContent = '▶'; b.setAttribute('aria-label', 'Play voice message');
+  const bar = document.createElement('div'); bar.className = 'bar'; const fill = document.createElement('i'); bar.appendChild(fill);
+  const t = document.createElement('small'); t.textContent = fmtDur(a.d);
+  let au = null;
+  b.onclick = async e => {
+    e.stopPropagation();
+    if (!au) {
+      b.textContent = '…';
+      const url = await loadFile(a);
+      if (!url) { b.textContent = '!'; t.textContent = 'Unavailable'; return; }
+      au = new Audio(url);
+      au.ontimeupdate = () => {
+        const len = au.duration && isFinite(au.duration) ? au.duration : (+a.d || 1);
+        fill.style.width = Math.min(100, au.currentTime / len * 100) + '%'; t.textContent = fmtDur(au.currentTime);
+      };
+      au.onpause = () => { b.textContent = '▶'; };
+      au.onplay = () => { b.textContent = '❚❚'; };
+      au.onended = () => { fill.style.width = '0'; t.textContent = fmtDur(a.d); };
+      players.push(au);
+    }
+    if (au.paused) { players.forEach(p => p !== au && p.pause()); au.play().catch(() => { b.textContent = '▶'; }); }
+    else au.pause();
+  };
+  wrap.append(b, bar, t); return wrap;
+}
+function drawSend(){ const has = !!$('input').value.trim(); $('sendBtn').hidden = !has; $('micBtn').hidden = has; }
+$('input').addEventListener('input', drawSend);
+
+/* "+" menu: photo or video message */
+$('plusBtn').onclick = () => {
+  closeOverlays();
+  const veil = document.createElement('div'); veil.className = 'veil'; veil.style.background = 'transparent'; veil.onclick = closeOverlays;
+  const m = document.createElement('div'); m.className = 'menu';
+  [['Photo', () => $('photoIn').click()], ['Video message', openVideoRec]].forEach(([label, fn]) => {
+    const b = document.createElement('button'); b.textContent = label;
+    b.onclick = ev => { ev.stopPropagation(); closeOverlays(); fn(); };
+    m.appendChild(b);
+  });
+  document.body.append(veil, m);
+  const r = $('plusBtn').getBoundingClientRect();
+  m.style.left = Math.max(8, r.left) + 'px'; m.style.bottom = (window.innerHeight - r.top + 8) + 'px';
+};
+$('plusBtn').addEventListener('mousedown', e => e.preventDefault());
+
+/* Voice messages: tap the mic to record, then Send or Cancel (3 minutes at most) */
+let rec = null;
+async function startVoice(){
+  if (rec || !gk) return;
+  if (!window.MediaRecorder || !navigator.mediaDevices) { toast('Voice messages need iOS 14.5 or newer.'); return; }
+  const my = session; let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch(e) { toast('Allow the microphone to send voice messages.'); return; }
+  if (my !== session || rec) { stream.getTracks().forEach(t => t.stop()); return; }
+  const type = pickType(['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm']);
+  const mr = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), audioBitsPerSecond: 48000 });
+  const chunks = [];
+  mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  rec = { mr, stream, chunks, type, t0: Date.now(), my };
+  mr.start(1000);
+  $('recBar').hidden = false; document.querySelector('.composer').hidden = true; $('recTime').textContent = '0:00';
+  rec.timer = setInterval(() => {
+    if (!rec) return;
+    const s = (Date.now() - rec.t0) / 1000; $('recTime').textContent = fmtDur(s);
+    if (s >= 180) stopRec(false);
+  }, 250);
+}
+function stopRec(cancel){
+  const r = rec; if (!r) return; rec = null;
+  clearInterval(r.timer);
+  $('recBar').hidden = true; document.querySelector('.composer').hidden = false;
+  const d = (Date.now() - r.t0) / 1000;
+  const done = () => {
+    r.stream.getTracks().forEach(t => t.stop());
+    if (cancel || d < 0.7 || r.my !== session) return;
+    sendFile('a', new Blob(r.chunks, { type: r.mr.mimeType || r.type || 'audio/mp4' }), { d: Math.max(1, Math.round(d)) });
+  };
+  r.mr.onstop = done;
+  try { if (r.mr.state !== 'inactive') r.mr.stop(); else done(); } catch(e) { r.stream.getTracks().forEach(t => t.stop()); }
+}
+$('micBtn').onclick = startVoice;
+$('micBtn').addEventListener('mousedown', e => e.preventDefault());
+$('recCancel').onclick = () => stopRec(true);
+$('recSend').onclick = () => stopRec(false);
+
+/* Video messages: record up to 30 seconds, watch it back, then Send or Retake */
+let vrec = null;
+async function openVideoRec(){
+  if (!gk || vrec) return;
+  if (!window.MediaRecorder || !navigator.mediaDevices) { toast('Video messages need iOS 14.5 or newer.'); return; }
+  const ui = document.createElement('div'); ui.className = 'full'; ui.id = 'vrec';
+  ui.innerHTML = '<div class="top"><button data-x>Cancel</button><span data-t>0:00 / 0:30</span><button data-flip>Flip</button></div>'
+    + '<video muted playsinline autoplay></video>'
+    + '<div class="bar"><button class="round" data-retake hidden>Retake</button><button class="round rec" data-rec aria-label="Record"></button><button class="round" data-send hidden>Send</button></div>';
+  document.body.appendChild(ui);
+  const st = vrec = { ui, stream: null, facing: 'user', mr: null, chunks: [], blob: null, t0: 0, timer: null, my: session, w: 3, h: 4, d: 0 };
+  const q = s => ui.querySelector(s), video = q('video');
+  async function cam(){
+    st.stream?.getTracks().forEach(t => t.stop());
+    try { st.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: { facingMode: st.facing, width: { ideal: 480 }, height: { ideal: 640 } } }); }
+    catch(e) { toast('Allow the camera and microphone to record video.'); closeVideoRec(); return; }
+    if (vrec !== st) { st.stream.getTracks().forEach(t => t.stop()); return; }
+    video.srcObject = st.stream; video.muted = true; video.style.transform = st.facing === 'user' ? 'scaleX(-1)' : '';
+  }
+  function startV(){
+    if (!st.stream) return;
+    const type = pickType(['video/mp4', 'video/webm;codecs=vp8,opus', 'video/webm']);
+    st.chunks = [];
+    st.mr = new MediaRecorder(st.stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 650000, audioBitsPerSecond: 48000 });
+    st.mr.ondataavailable = e => { if (e.data && e.data.size) st.chunks.push(e.data); };
+    st.mr.onstop = () => {
+      if (vrec !== st) return;
+      st.d = Math.max(1, Math.round((Date.now() - st.t0) / 1000));
+      st.w = video.videoWidth || 3; st.h = video.videoHeight || 4;
+      st.blob = new Blob(st.chunks, { type: st.mr.mimeType || type || 'video/mp4' }); st.mr = null;
+      const url = URL.createObjectURL(st.blob); blobUrls.push(url);
+      video.srcObject = null; video.src = url; video.muted = false; video.controls = true; video.loop = true; video.style.transform = '';
+      video.play().catch(() => {});
+      q('[data-rec]').hidden = true; q('[data-retake]').hidden = false; q('[data-send]').hidden = false;
+    };
+    st.t0 = Date.now(); st.mr.start(1000); q('[data-rec]').classList.add('on');
+    st.timer = setInterval(() => { const s = (Date.now() - st.t0) / 1000; q('[data-t]').textContent = fmtDur(s) + ' / 0:30'; if (s >= 30) stopV(); }, 250);
+  }
+  function stopV(){ clearInterval(st.timer); q('[data-rec]').classList.remove('on'); if (st.mr && st.mr.state !== 'inactive') st.mr.stop(); }
+  q('[data-x]').onclick = closeVideoRec;
+  q('[data-flip]').onclick = () => { if (st.mr || st.blob) return; st.facing = st.facing === 'user' ? 'environment' : 'user'; cam(); };
+  q('[data-rec]').onclick = () => st.mr ? stopV() : startV();
+  q('[data-retake]').onclick = () => {
+    st.blob = null; video.pause(); video.removeAttribute('src'); video.controls = false; video.loop = false;
+    video.srcObject = st.stream; video.muted = true; video.style.transform = st.facing === 'user' ? 'scaleX(-1)' : '';
+    q('[data-retake]').hidden = true; q('[data-send]').hidden = true; q('[data-rec]').hidden = false; q('[data-t]').textContent = '0:00 / 0:30';
+  };
+  q('[data-send]').onclick = () => { const b = st.blob, meta = { d: st.d, w: st.w, h: st.h }; closeVideoRec(); if (b) sendFile('v', b, meta); };
+  await cam();
+}
+function closeVideoRec(){
+  const st = vrec; if (!st) return; vrec = null;
+  clearInterval(st.timer);
+  try { if (st.mr && st.mr.state !== 'inactive') st.mr.stop(); } catch(e) {}
+  st.stream?.getTracks().forEach(t => t.stop());
+  st.ui.remove();
+}
+
+/* ================= Calls (voice and video, up to a few people) ================= */
+// call/ holds the current call {id, k: 'audio'|'video', by}, encrypted. Each person in it keeps
+// rtc/{id}/peers/{mid} fresh. Every pair connects directly (WebRTC); the person with the smaller id
+// sends the offer. Offers, answers and network candidates go through rtc/{id}/sig/{to}, encrypted.
+// The Worker's /ice gives the connection servers. Leaving the app ends the call (the chat hides).
+const ICE_URL = NOTIFY_URL ? NOTIFY_URL.replace(/\/+$/, '') + '/ice' : '';
+let callNow = null, callPeers = {}, callUnsub = [], cs = null;
+const livePeers = () => Object.entries(callPeers).filter(([m, t]) => typeof t === 'number' && now() - t < 60000).map(([m]) => m);
+function watchCall(my){
+  const { d } = fb;
+  subs.push(d.onValue(R('call'), async snap => {
+    let c = null;
+    try { if (snap.exists()) c = await openJSON(gk, snap.val()); } catch(e) {}
+    if (my !== session) return;
+    if ((c && c.id) !== (callNow && callNow.id)) {
+      callUnsub.forEach(u => { try { u(); } catch(e) {} }); callUnsub = []; callPeers = {};
+      if (c && c.id) callUnsub.push(d.onValue(R(`rtc/${c.id}/peers`), s => {
+        if (my !== session) return;
+        callPeers = s.val() || {}; drawBanner(); if (cs && cs.id === c.id) syncPeers();
+      }));
+    }
+    callNow = c; drawBanner();
+  }));
+}
+function unwatchCall(){ callUnsub.forEach(u => { try { u(); } catch(e) {} }); callUnsub = []; callPeers = {}; callNow = null; drawBanner(); }
+function drawBanner(){
+  const live = callNow ? livePeers() : [];
+  const show = !!callNow && live.length > 0 && !(cs && cs.id === callNow.id);
+  $('callBanner').hidden = !show;
+  if (show) $('callBannerText').textContent = `${callNow.k === 'video' ? 'Video' : 'Voice'} call with ${live.map(nameOf).join(', ')}`;
+}
+$('joinBtn').onclick = () => { if (callNow) joinCall(callNow.id, callNow.k); };
+$('voiceCallBtn').onclick = () => startCall('audio');
+$('videoCallBtn').onclick = () => startCall('video');
+async function startCall(k){
+  if (!fb || !gk || cs) return;
+  if (callNow && livePeers().length) { joinCall(callNow.id, callNow.k); return; }
+  const id = newId();
+  try {
+    await fb.d.set(R('call'), { ...(await sealJSON(gk, { id, k, by: me })), t: fb.d.serverTimestamp() });
+    if (!(await joinCall(id, k))) return;
+    sendRaw({ s: 'sys', x: `${nameOf(me)} started a ${k === 'video' ? 'video' : 'voice'} call` }).catch(() => {});
+    notifyOthers('call');
+  } catch(e) { toast('Couldn\'t start the call.'); }
+}
+async function getIce(){
+  const fallback = [{ urls: 'stun:stun.cloudflare.com:3478' }, { urls: 'stun:stun.l.google.com:19302' }];
+  if (!ICE_URL) return fallback;
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000);
+    const r = await fetch(ICE_URL, { signal: ctl.signal }); clearTimeout(t);
+    const j = await r.json();
+    return Array.isArray(j.iceServers) && j.iceServers.length ? j.iceServers : fallback;
+  } catch(e) { return fallback; }
+}
+async function joinCall(id, k){
+  if (cs || !fb || !gk || !window.RTCPeerConnection) { if (!window.RTCPeerConnection) toast('Calls aren\'t supported on this phone.'); return false; }
+  const my = session;
+  const st = cs = { id, k, my, pcs: {}, queue: {}, seen: {}, tiles: {}, subs: [], timers: [], muted: false, camOff: false, facing: 'user', t0: 0, local: null, ice: null, chain: Promise.resolve() };
+  drawBanner(); buildCallUI(st);
+  try {
+    [st.ice, st.local] = await Promise.all([getIce(), navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true },
+      video: k === 'video' ? { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } } : false,
+    })]);
+  } catch(e) {
+    if (cs === st) { toast(k === 'video' ? 'Allow the camera and microphone to join.' : 'Allow the microphone to join.'); leaveCall(); }
+    return false;
+  }
+  if (cs !== st || my !== session) { st.local.getTracks().forEach(t => t.stop()); return false; }
+  if (k === 'video') $('selfView').srcObject = st.local;
+  const { d } = fb;
+  st.subs.push(d.onChildAdded(R(`rtc/${id}/sig/${me}`), snap => onSig(st, snap.key, snap.val())));
+  const mine = R(`rtc/${id}/peers/${me}`);
+  d.onDisconnect(mine).remove();
+  const beat = () => d.set(mine, d.serverTimestamp()).catch(() => {});
+  await beat();
+  if (cs !== st) return false;
+  st.timers.push(setInterval(beat, 20000), setInterval(() => drawCallInfo(st), 1000));
+  syncPeers();
+  return true;
+}
+async function sendSig(st, to, y, data){
+  await fb.d.push(R(`rtc/${st.id}/sig/${to}`), await sealJSON(gk, { f: me, y, d: data }));
+}
+function syncPeers(){
+  const st = cs; if (!st || !st.local) return;
+  const live = livePeers().filter(m => m !== me);
+  live.forEach(m => { st.seen[m] = true; if (!st.pcs[m] && me < m) makePeer(st, m, true); });
+  Object.keys(st.pcs).forEach(m => { if (st.seen[m] && !live.includes(m)) dropPeer(st, m); });
+  drawTiles(st); drawCallInfo(st);
+}
+function makePeer(st, m, offer){
+  const pc = new RTCPeerConnection({ iceServers: st.ice });
+  st.pcs[m] = pc; st.queue[m] = st.queue[m] || [];
+  st.local.getTracks().forEach(t => pc.addTrack(t, st.local));
+  pc.onicecandidate = e => { if (e.candidate && cs === st) sendSig(st, m, 'ice', e.candidate.toJSON()).catch(() => {}); };
+  pc.ontrack = e => {
+    const v = tileFor(st, m).querySelector('video');
+    if (e.streams[0] && v.srcObject !== e.streams[0]) { v.srcObject = e.streams[0]; v.play().catch(() => {}); }
+    e.track.onunmute = e.track.onmute = () => drawTiles(st);
+    drawTiles(st);
+  };
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'connected' && !st.t0) st.t0 = Date.now(); drawTiles(st); drawCallInfo(st); };
+  if (offer) (async () => {
+    try { const o = await pc.createOffer(); await pc.setLocalDescription(o); await sendSig(st, m, 'offer', { type: o.type, sdp: o.sdp }); } catch(e) {}
+  })();
+  drawTiles(st);
+  return pc;
+}
+function onSig(st, key, val){
+  st.chain = st.chain.then(async () => {
+    if (cs !== st) return;
+    let s; try { s = await openJSON(gk, val); } catch(e) { return; }
+    fb.d.set(R(`rtc/${st.id}/sig/${me}/${key}`), null).catch(() => {});
+    const m = s.f; if (!m || m === me || cs !== st) return;
+    let pc = st.pcs[m];
+    try {
+      if (s.y === 'offer') {
+        if (!pc) pc = makePeer(st, m, false);
+        await pc.setRemoteDescription(s.d);
+        const a = await pc.createAnswer(); await pc.setLocalDescription(a);
+        await sendSig(st, m, 'answer', { type: a.type, sdp: a.sdp });
+        for (const c of st.queue[m].splice(0)) await pc.addIceCandidate(c).catch(() => {});
+      } else if (s.y === 'answer' && pc) {
+        await pc.setRemoteDescription(s.d);
+        for (const c of st.queue[m].splice(0)) await pc.addIceCandidate(c).catch(() => {});
+      } else if (s.y === 'ice') {
+        if (pc && pc.remoteDescription) await pc.addIceCandidate(s.d).catch(() => {});
+        else (st.queue[m] = st.queue[m] || []).push(s.d);
+      }
+    } catch(e) {}
+  });
+}
+function dropPeer(st, m){
+  try { st.pcs[m].close(); } catch(e) {}
+  delete st.pcs[m]; delete st.seen[m]; delete st.queue[m];
+  st.tiles[m]?.remove(); delete st.tiles[m];
+  drawTiles(st); drawCallInfo(st);
+}
+function buildCallUI(st){
+  const ui = document.createElement('div'); ui.className = 'full'; ui.id = 'callScr';
+  ui.innerHTML = '<div class="top"><span id="callInfo"></span><button id="callHide">Hide</button></div><div id="callGrid"></div>'
+    + (st.k === 'video' ? '<video id="selfView" muted playsinline autoplay></video>' : '')
+    + '<div class="bar"><button class="round" id="cMute">Mute</button>'
+    + (st.k === 'video' ? '<button class="round" id="cCam">Camera</button><button class="round" id="cFlip">Flip</button>' : '')
+    + '<button class="round end" id="cEnd">End</button></div>';
+  document.body.appendChild(ui); st.ui = ui;
+  $('cEnd').onclick = leaveCall; $('callHide').onclick = lock;
+  $('cMute').onclick = () => {
+    st.muted = !st.muted; st.local?.getAudioTracks().forEach(t => t.enabled = !st.muted);
+    $('cMute').classList.toggle('off', st.muted); $('cMute').textContent = st.muted ? 'Unmute' : 'Mute';
+  };
+  if (st.k === 'video') {
+    $('cCam').onclick = () => { st.camOff = !st.camOff; st.local?.getVideoTracks().forEach(t => t.enabled = !st.camOff); $('cCam').classList.toggle('off', st.camOff); };
+    $('cFlip').onclick = async () => {
+      if (!st.local) return;
+      const facing = st.facing === 'user' ? 'environment' : 'user';
+      try {
+        const old = st.local.getVideoTracks()[0]; old?.stop();
+        const nt = (await navigator.mediaDevices.getUserMedia({ video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 } } })).getVideoTracks()[0];
+        if (cs !== st) { nt.stop(); return; }
+        Object.values(st.pcs).forEach(pc => pc.getSenders().forEach(s => { if (s.track && s.track.kind === 'video') s.replaceTrack(nt); }));
+        if (old) st.local.removeTrack(old);
+        st.local.addTrack(nt); nt.enabled = !st.camOff; st.facing = facing;
+        $('selfView').srcObject = st.local; $('selfView').style.transform = facing === 'user' ? 'scaleX(-1)' : 'none';
+      } catch(e) { toast('Couldn\'t switch camera.'); }
+    };
+  }
+  drawCallInfo(st); drawTiles(st);
+}
+function tileFor(st, m){
+  if (st.tiles[m]) return st.tiles[m];
+  const t = document.createElement('div'); t.className = 'tile';
+  const v = document.createElement('video'); v.autoplay = true; v.playsInline = true;
+  const n = document.createElement('span');
+  t.append(v, avatar(m), n); st.tiles[m] = t; $('callGrid').appendChild(t);
+  return t;
+}
+function drawTiles(st){
+  if (cs !== st || !$('callGrid')) return;
+  Object.keys(st.pcs).forEach(m => tileFor(st, m));
+  $('callGrid').classList.toggle('two', Object.keys(st.tiles).length >= 2);
+  Object.entries(st.tiles).forEach(([m, t]) => {
+    const pc = st.pcs[m], v = t.querySelector('video');
+    const hasVid = st.k === 'video' && !!v.srcObject && v.srcObject.getVideoTracks().some(x => x.readyState === 'live' && !x.muted);
+    v.style.display = hasVid ? '' : 'none'; t.querySelector('.av').style.display = hasVid ? 'none' : '';
+    t.querySelector('span').textContent = nameOf(m) + (pc && pc.connectionState !== 'connected' ? ' · connecting…' : '');
+  });
+}
+function drawCallInfo(st){
+  const el = $('callInfo'); if (cs !== st || !el) return;
+  el.textContent = groupName;
+  const sm = document.createElement('small');
+  const n = Object.keys(st.pcs).length;
+  if (!n) st.t0 = 0; // everyone else left: the timer starts again when someone joins
+  sm.textContent = !n ? 'Waiting for others to join…' : st.t0 ? fmtDur((Date.now() - st.t0) / 1000) : 'Connecting…';
+  el.appendChild(sm);
+}
+function leaveCall(){
+  const st = cs; if (!st) return; cs = null;
+  st.subs.forEach(u => { try { u(); } catch(e) {} }); st.timers.forEach(clearInterval);
+  Object.values(st.pcs).forEach(pc => { try { pc.close(); } catch(e) {} });
+  st.local?.getTracks().forEach(t => t.stop());
+  st.ui?.remove();
+  if (fb && me) {
+    fb.d.set(R(`rtc/${st.id}/peers/${me}`), null).catch(() => {});
+    if (!livePeers().filter(m => m !== me).length) { fb.d.set(R(`rtc/${st.id}`), null).catch(() => {}); fb.d.set(R('call'), null).catch(() => {}); }
+  }
+  drawBanner();
+}
 
 /* Members sheet */
 $('groupBtn').onclick = openMembers;
@@ -1006,8 +1467,9 @@ function clearAlerts(){
   swReady.then(reg => reg && reg.getNotifications && reg.getNotifications().then(ns => ns.forEach(n => n.close()))).catch(()=>{});
 }
 let lastNotify = 0;
-async function notifyOthers(){
-  if (!NOTIFY_URL || !fb || !gk || Date.now() - lastNotify < 30000) return; // at most one ping per 30s per sender
+async function notifyOthers(kind){
+  if (!NOTIFY_URL || !fb || !gk) return;
+  if (kind !== 'call' && Date.now() - lastNotify < 30000) return; // at most one message ping per 30s per sender
   const my = session;
   try {
     const all = (await fb.d.get(R('push'))).val() || {};
@@ -1016,8 +1478,8 @@ async function notifyOthers(){
       try { const r = await openJSON(gk, box); if (r.m !== me && !online(r.m)) subs.push(r.s); } catch(e) {}
     }
     if (!subs.length || my !== session) return;
-    lastNotify = Date.now();
-    fetch(NOTIFY_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ subs }) }).catch(()=>{});
+    if (kind !== 'call') lastNotify = Date.now();
+    fetch(NOTIFY_URL, { method:'POST', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ subs, kind }) }).catch(()=>{});
   } catch(e) {}
 }
 
@@ -1027,8 +1489,9 @@ function lockMemory(){
   subs.forEach(u => { try { u(); } catch(e){} }); subs = [];
   timers.forEach(clearInterval); timers = [];
   if (fb && me) { fb.d.set(R('presence/' + me), null).catch(()=>{}); fb.d.set(R('typing/' + me), null).catch(()=>{}); }
+  leaveCall(); stopRec(true); closeVideoRec();
   gk = null; gkRaw = null; me = null; roster = {}; rowByKey = {}; msgByKey = {};
-  clearReply(); clearMedia();
+  clearReply(); clearMedia(); unwatchCall();
   $('msgs').textContent = '';
 }
 function lock(){

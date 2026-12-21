@@ -19,8 +19,9 @@ A private group chat for a few friends (3 people) that looks and works like a no
   - `test1.js`: main flow (create group, add member, log in, messages, reactions, PIN).
   - `test2.js`: regression tests (offline retry, code screen survives leaving app, emoji sizing, no listener leaks, PIN lockout).
   - `test4.js`: photos (shrink to 1600px JPEG under 700 KB, encrypted, viewer, wiped on hide) and replies (picker Reply, reply bar, quote, jump to original).
+  - `test5.js`: voice and video messages and calls, with two browsers (Chromium fake camera/mic); `db.js` copies each page's writes to the other through `__relay`/`__applyRemote`.
   - `test3.js`: notifications (encrypted subscription, who gets pinged, 30s throttle, logout cleanup, sw.js run in a fake worker environment because headless Chromium crashes on real pushes). Overrides `Notification.permission`, which headless Chromium misreports as 'denied'.
-  - Run: `cd tiles && python3 -m http.server 8765 &` then `node testing/test2.js`, `test3.js` and `test4.js shots-dir`. Needs `playwright` with Chromium.
+  - Run: `cd tiles && python3 -m http.server 8765 &` then `node testing/test2.js`, `test3.js`, `test4.js shots-dir` and `test5.js shots-dir`. Needs `playwright` with Chromium.
 
 ## Hosting / backend
 - **Hosting:** Netlify (deployed by uploading a zip of `index.html manifest.json sw.js icon-180.png icon-512.png` in Netlify, then Deploys). The owner deploys from their phone. After a deploy, users must fully close the home screen app and reopen it to get the new version (`sw.js` doesn't cache, so this hasn't changed).
@@ -53,6 +54,10 @@ A private group chat for a few friends (3 people) that looks and works like a no
 | `typing/{mid}` | server timestamp | writable |
 | `reactions/{msgKey}/{mid}` | emoji string | writable |
 | `images/{id}` | encrypted JPEG bytes `{c, iv}` (base64 under 1M chars) | write once |
+| `files/{id}/{n}` | encrypted 600 KB pieces of a voice or video message | write once |
+| `call` | encrypted `{id, k: 'audio'\|'video', by}` + `t`: the current call | writable |
+| `rtc/{callId}/peers/{mid}` | server timestamp, refreshed every 20s, removed on leave/disconnect | writable |
+| `rtc/{callId}/sig/{toMid}/{pushId}` | encrypted `{f, y: offer\|answer\|ice, d}`, deleted once read | write once or delete |
 | `push/{deviceId}` | encrypted `{m: mid, s: pushSubscription}` + `t` | writable |
 
 The old v1 path `rooms/...` (shared-password version) is no longer allowed by the rules.
@@ -66,6 +71,9 @@ The old v1 path `rooms/...` (shared-password version) is no longer allowed by th
 - iPhone keyboard handling with `visualViewport` (only while the keyboard is open; otherwise the chat uses `inset:0`).
 - Photos: camera button in the composer. The phone redraws the photo on a canvas (max 1600px, JPEG, quality stepped down until under 700 KB, which also drops EXIF/location), encrypts it with the group key into `images/{id}`, then sends a message `{u, x:'', p:{id, w, h}}`. Photos load lazily (IntersectionObserver) into memory-only blob URLs; tap for full screen. Hiding revokes every blob URL.
 - Replies: swipe a message right, or press and hold → Reply. Messages carry `r: {k: msgKey, u: mid, x: snippet (120 chars)}`; the quote shows above the bubble and tapping it scrolls to and flashes the original (if it's within the loaded 400).
+- Composer: "+" (Photo, Video message), text box, mic (shown when the box is empty) or send.
+- Voice messages: tap mic, then Send/Cancel (max 3 min, MediaRecorder `audio/mp4` on iPhone, 48 kbps). Video messages: "+" → Video message, record up to 30s (650 kbps), watch back, Send/Retake. Both are split into 600 KB pieces, encrypted at `files/{id}/{n}`; the message carries `a` or `v`: `{id, n, t: mimeType, d: seconds, w, h}`. Played from memory-only blob URLs.
+- Calls: phone and camera buttons in the header. `call` says which call is on; everyone in it keeps `rtc/{id}/peers/{mid}` fresh; each pair connects directly with WebRTC (smaller mid sends the offer) and signals through `rtc/{id}/sig`, all encrypted. Others see a "Voice/Video call with …" banner with Join. Mute, camera off, flip, End, and Hide (which ends the call). The last one out deletes `call` and `rtc/{id}`. Starting a call posts a sys message and a "live challenge" alert (`kind: 'call'`, not throttled). Connection servers come from the Worker's `GET /ice`: STUN only unless `TURN_KEY_ID`/`TURN_KEY_TOKEN` are set (Cloudflare Realtime TURN), so calls on mobile data may fail until then.
 - Disguised notifications: members sheet → "Turn on notifications". After a send, the sender's phone decrypts `push/`, picks subscriptions of other members who aren't online, and POSTs `{subs}` to the Worker (at most once per 30s per sender). `sw.js` shows "Tiles" plus a random game-style line (tag `tiles`, so alerts replace each other) and sets the app badge. Opening the chat clears both. Logging out deletes this phone's `push/{deviceId}`.
 
 ## Bugs already fixed (keep it that way)
@@ -85,8 +93,10 @@ The old v1 path `rooms/...` (shared-password version) is no longer allowed by th
 
 ## Known limits / ideas not built yet
 - Can't remove a member (needs group key rotation and re-wrapping for remaining members).
-- No delete or edit for messages, no video, voice messages or calls.
-- Photos count against the free Spark plan: 1 GB stored and 10 GB/month downloaded (roughly 4,000 photos stored).
+- No delete or edit for messages.
+- Calls end when the app is left or the screen locks (the chat hides itself), and phones can't ring: people get a disguised alert and swipe in to join. Mesh calls suit 2 to 4 people.
+- No TURN yet: the token used for setup lacks Calls permission. Calls may not connect on mobile data until a TURN key is added to the Worker.
+- Photos, voice and video count against the free Spark plan: 1 GB stored and 10 GB/month downloaded (roughly 4,000 photos, or 400 thirty-second videos).
 - No unread count inside the app (the home screen badge is just on/off).
 - Anyone with the Netlify link could create the group first if the owner hasn't, and could spam presence/typing/reaction nodes (they can't read anything).
 - The PIN attempt limit is client-side only.
