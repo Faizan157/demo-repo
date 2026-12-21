@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Copy Firebase rules</title>
+<meta name="claude:search" content="A one-button page that copies a block of Firebase Realtime Database security rules to the clipboard. The person taps Copy, then pastes into the Firebase rules editor. Shows the rules text below the button in a scrollable code box.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0f0f13);--ink:light-dark(#1a1817,#f4f1ea);--box:light-dark(#f2f1f5,#1d1c23);--accent:#5b4ee0}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,system-ui,sans-serif;padding:24px 16px}
+main{max-width:640px;margin:0 auto}
+h1{font-size:30px;line-height:1.1;margin:0 0 8px}
+p{margin:0 0 20px}
+button{width:100%;font:700 22px/1 inherit;font-family:inherit;padding:22px;border:0;border-radius:16px;background:var(--accent);color:#fff;cursor:pointer;min-height:64px}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+button.done{background:#2e9e57}
+ol{padding-left:22px;margin:22px 0}
+li{margin:6px 0}
+pre{background:var(--box);border-radius:12px;padding:14px;font-size:13px;overflow-x:auto;max-height:260px}
+</style></head><body><main>
+<h1>Firebase rules</h1>
+<p>Tap the button to copy all the rules at once.</p>
+<button id="copy">Copy all rules</button>
+<ol>
+<li>Open the <a href="https://console.firebase.google.com/project/project-2684398761616156345/database/project-2684398761616156345-default-rtdb/rules">Firebase rules page</a>.</li>
+<li>Tap in the editor, press and hold, choose <b>Select All</b>, then <b>Paste</b>.</li>
+<li>Tap <b>Publish</b>.</li>
+</ol>
+<pre id="rules">{
+  &quot;rules&quot;: {
+    &quot;groups&quot;: {
+      &quot;$group&quot;: {
+        &quot;.read&quot;: &quot;auth != null&quot;,
+        &quot;meta&quot;: {
+          &quot;.write&quot;: &quot;auth != null &amp;&amp; !data.exists()&quot;,
+          &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;c&#x27;, &#x27;iv&#x27;]) &amp;&amp; newData.child(&#x27;c&#x27;).isString() &amp;&amp; newData.child(&#x27;c&#x27;).val().length &lt; 2000&quot;
+        },
+        &quot;members&quot;: {
+          &quot;$lookup&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; !data.exists()&quot;,
+            &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;m&#x27;, &#x27;k&#x27;]) &amp;&amp; newData.child(&#x27;m&#x27;).isString() &amp;&amp; newData.child(&#x27;m&#x27;).val().length &lt; 40&quot;
+          }
+        },
+        &quot;roster&quot;: {
+          &quot;$mid&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; !data.exists()&quot;,
+            &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;c&#x27;, &#x27;iv&#x27;]) &amp;&amp; newData.child(&#x27;c&#x27;).isString() &amp;&amp; newData.child(&#x27;c&#x27;).val().length &lt; 2000&quot;
+          }
+        },
+        &quot;messages&quot;: {
+          &quot;$msg&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; !data.exists()&quot;,
+            &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;c&#x27;, &#x27;iv&#x27;, &#x27;t&#x27;]) &amp;&amp; newData.child(&#x27;c&#x27;).isString() &amp;&amp; newData.child(&#x27;c&#x27;).val().length &lt; 12000 &amp;&amp; newData.child(&#x27;iv&#x27;).isString()&quot;
+          }
+        },
+        &quot;presence&quot;: {
+          &quot;$mid&quot;: {
+            &quot;.write&quot;: &quot;auth != null&quot;,
+            &quot;.validate&quot;: &quot;newData.isNumber()&quot;
+          }
+        },
+        &quot;typing&quot;: {
+          &quot;$mid&quot;: {
+            &quot;.write&quot;: &quot;auth != null&quot;,
+            &quot;.validate&quot;: &quot;newData.isNumber()&quot;
+          }
+        },
+        &quot;push&quot;: {
+          &quot;$dev&quot;: {
+            &quot;.write&quot;: &quot;auth != null&quot;,
+            &quot;.validate&quot;: &quot;!newData.exists() || (newData.hasChildren([&#x27;c&#x27;, &#x27;iv&#x27;]) &amp;&amp; newData.child(&#x27;c&#x27;).isString() &amp;&amp; newData.child(&#x27;c&#x27;).val().length &lt; 2000 &amp;&amp; newData.child(&#x27;iv&#x27;).isString())&quot;
+          }
+        },
+        &quot;reactions&quot;: {
+          &quot;$msg&quot;: {
+            &quot;$mid&quot;: {
+              &quot;.write&quot;: &quot;auth != null&quot;,
+              &quot;.validate&quot;: &quot;newData.isString() &amp;&amp; newData.val().length &lt;= 16&quot;
+            }
+          }
+        }
+      }
+    }
+  }
+}</pre>
+</main>
+<script>{
+const b=document.getElementById('copy'),t=document.getElementById('rules').textContent;
+b.addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(t);b.textContent='Copied ✓';b.classList.add('done')}
+  catch(e){const r=document.createRange();r.selectNodeContents(document.getElementById('rules'));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected: tap Copy in the menu'}
+});
+}</script></body></html>
