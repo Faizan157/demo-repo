@@ -8,7 +8,7 @@ const ok=(name,cond)=>{ console.log((cond?'PASS ':'FAIL ')+name); if(!cond) proc
  await ctx.grantPermissions(['notifications'],{origin:'http://localhost:8765'});
  const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message));
  await p.route('https://www.gstatic.com/firebasejs/**', r=>{ const u=r.request().url(); const f=u.includes('app.js')?'app.js':u.includes('auth')?'auth.js':'db.js'; r.fulfill({contentType:'application/javascript',body:fs.readFileSync(M+'/'+f,'utf8')}); });
- await p.route('http://localhost:8765/', r=>r.fulfill({contentType:'text/html',body:fs.readFileSync(ROOT+'/index.html','utf8').replace("const NOTIFY_URL = '';","const NOTIFY_URL = 'https://notify.test/';")}));
+ await p.route('http://localhost:8765/', r=>r.fulfill({contentType:'text/html',body:fs.readFileSync(ROOT+'/index.html','utf8').replace(/const NOTIFY_URL = '[^']*';/,"const NOTIFY_URL = 'https://notify.test/';")}));
  const posts=[]; await p.route('https://notify.test/**', r=>{ posts.push(JSON.parse(r.request().postData())); r.fulfill({status:200,contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:'{"results":[]}'}); });
  // Fake push subscriptions (headless Chromium has no push service); one per "device" id.
  await p.addInitScript(()=>{

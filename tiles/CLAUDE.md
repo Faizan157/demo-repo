@@ -77,7 +77,7 @@ The old v1 path `rooms/...` (shared-password version) is no longer allowed by th
 ## Status (Dec 19, 2026)
 - v2 is live and in use: the group exists with 3 members (seen in a user screenshot).
 - The bubble-overlap and grey-strip fixes (7, 8) are in `tiles-deploy.zip` but not confirmed uploaded or checked on an iPhone yet.
-- Notifications are built and tested, but not set up yet: the owner needs to follow `SETUP-notifications.md` (publish the new rules, create the Worker), then `NOTIFY_URL` gets filled in and a new zip is uploaded.
+- Notification relay is deployed (Dec 21): Worker `tiles-relay` at `https://tiles-relay.tiles-22d676.workers.dev`, with `VAPID_PUBLIC` and secret `VAPID_PRIVATE` set through the Cloudflare API; `NOTIFY_URL` points to it. `ALLOWED_ORIGIN` isn't set (the Netlify address is unknown). Still to do by the owner: publish the new `database-rules.json`, upload `tiles-deploy.zip`, and each person turns notifications on. Not yet confirmed on a real iPhone.
 
 ## Known limits / ideas not built yet
 - Can't remove a member (needs group key rotation and re-wrapping for remaining members).
