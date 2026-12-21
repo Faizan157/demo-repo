@@ -64,6 +64,12 @@ pre{background:var(--box);border-radius:12px;padding:14px;font-size:13px;overflo
             &quot;.validate&quot;: &quot;newData.isNumber()&quot;
           }
         },
+        &quot;images&quot;: {
+          &quot;$img&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; !data.exists()&quot;,
+            &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;c&#x27;, &#x27;iv&#x27;]) &amp;&amp; newData.child(&#x27;c&#x27;).isString() &amp;&amp; newData.child(&#x27;c&#x27;).val().length &lt; 1000000 &amp;&amp; newData.child(&#x27;iv&#x27;).isString()&quot;
+          }
+        },
         &quot;push&quot;: {
           &quot;$dev&quot;: {
             &quot;.write&quot;: &quot;auth != null&quot;,

@@ -37,6 +37,12 @@
             ".validate": "newData.isNumber()"
           }
         },
+        "images": {
+          "$img": {
+            ".write": "auth != null && !data.exists()",
+            ".validate": "newData.hasChildren(['c', 'iv']) && newData.child('c').isString() && newData.child('c').val().length < 1000000 && newData.child('iv').isString()"
+          }
+        },
         "push": {
           "$dev": {
             ".write": "auth != null",

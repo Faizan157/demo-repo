@@ -122,6 +122,25 @@
 
   .composer{display:flex;align-items:flex-end;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--chat)}
   .composer textarea{flex:1;resize:none;max-height:120px;border-radius:20px;padding:9px 14px;font-size:16px;line-height:1.3}
+  .att{width:38px;height:38px;border-radius:50%;padding:0;background:var(--bubble);color:var(--text);flex-shrink:0;display:flex;align-items:center;justify-content:center}
+  .bub.photo{padding:3px;background:var(--bubble)}
+  .row.me .bub.photo{background:var(--mine)}
+  .ph{display:flex;align-items:center;justify-content:center;border-radius:16px;background:#34323d;color:var(--muted);font-size:13px;overflow:hidden;cursor:pointer}
+  .ph img{display:block;width:100%;height:100%;object-fit:cover}
+  .quote{font-size:13px;line-height:1.3;padding:5px 10px;border-left:3px solid var(--muted);border-radius:10px;background:rgba(255,255,255,.07);margin:0 0 3px;max-width:100%;color:var(--muted);cursor:pointer;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+  .quote b{display:block;font-size:12px}
+  .row .col{transition:transform .15s}
+  .row.flash .bub{animation:flash 1.4s}
+  @keyframes flash{0%,50%{box-shadow:0 0 0 3px var(--accent)}100%{box-shadow:0 0 0 0 transparent}}
+  #replyBar{display:flex;align-items:center;gap:8px;padding:8px 10px 0 14px;font-size:13px;color:var(--muted);background:var(--chat);border-top:1px solid var(--line)}
+  #replyText{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;border-left:3px solid var(--mine);padding-left:8px}
+  #replyText b{color:var(--text)}
+  #replyX{background:none;color:var(--muted);padding:6px 10px;font-size:16px}
+  #replyBar:not([hidden])+.composer{border-top:0}
+  .picker .rep{font-size:15px;font-weight:700;color:var(--text);padding:4px 12px;border-radius:16px;background:#3a3842;margin-left:4px}
+  .viewer{position:fixed;inset:0;z-index:30;background:#000;display:flex;align-items:center;justify-content:center}
+  .viewer img{max-width:100%;max-height:100%;object-fit:contain}
+  .viewer button{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:12px;background:rgba(255,255,255,.18);color:#fff}
   #sendBtn{width:38px;height:38px;border-radius:50%;padding:0;background:var(--mine);color:#fff;font-size:20px;flex-shrink:0}
   #status{color:var(--muted);font-size:13px;text-align:center;padding:6px}
 
@@ -225,7 +244,10 @@
   <div id="status" hidden></div>
   <div id="msgs"></div>
   <div id="typingRow" hidden><span class="tdots"><i></i><i></i><i></i></span><span id="typingText"></span></div>
+  <div id="replyBar" hidden><div id="replyText"></div><button id="replyX" aria-label="Cancel reply">&#10005;</button></div>
   <div class="composer">
+    <button id="photoBtn" class="att" aria-label="Send a photo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+    <input id="photoIn" type="file" accept="image/*" hidden>
     <textarea id="input" rows="1" placeholder="Message" maxlength="2000"></textarea>
     <button id="sendBtn" aria-label="Send">&#8593;</button>
   </div>
@@ -556,7 +578,7 @@ function status(t){ $('status').textContent = t; $('status').hidden = !t; }
 async function enterChat(){
   const my = ++session;
   show('chat'); $('msgs').textContent = ''; status('Connecting…');
-  roster = {}; presence = {}; typing = {}; reactions = {}; rowByKey = {}; lastRow = null; lastDay = ''; chain = Promise.resolve();
+  roster = {}; presence = {}; typing = {}; reactions = {}; rowByKey = {}; msgByKey = {}; clearReply(); clearMedia(); lastRow = null; lastDay = ''; chain = Promise.resolve();
   try {
     await loadFirebase();
     if (my !== session) return;
@@ -631,13 +653,33 @@ function addMessage(key, m, ts){
     const who = document.createElement('div'); who.className = 'who'; who.dataset.nameFor = m.u;
     who.textContent = nameOf(m.u); who.style.color = colorOf(m.u); col.appendChild(who);
   }
-  const bub = document.createElement('div'); bub.className = 'bub' + (onlyEmoji(m.x) ? ' big' : ''); bub.textContent = m.x;
+  msgByKey[key] = m;
+  if (m.r && m.r.k) {
+    const q = document.createElement('div'); q.className = 'quote';
+    const qn = document.createElement('b'); qn.textContent = m.r.u === me ? 'You' : nameOf(m.r.u); qn.dataset.nameFor = m.r.u;
+    q.style.borderLeftColor = colorOf(m.r.u);
+    q.append(qn, document.createTextNode(String(m.r.x || '')));
+    q.onclick = () => jumpTo(m.r.k);
+    col.appendChild(q);
+  }
+  const bub = document.createElement('div');
+  if (m.p && m.p.id) {
+    bub.className = 'bub photo';
+    const ph = document.createElement('div'); ph.className = 'ph'; ph.dataset.img = String(m.p.id);
+    const w = +m.p.w || 4, h = +m.p.h || 3, dw = Math.min(240, 300 * w / h);
+    ph.style.width = dw + 'px'; ph.style.height = (dw * h / w) + 'px'; ph.textContent = 'Loading photo…';
+    ph.onclick = () => { const img = ph.querySelector('img'); if (img && Date.now() - lastPick > 700) openViewer(img.src); };
+    bub.appendChild(ph);
+    if (io) io.observe(ph); else loadPhoto(ph);
+  } else {
+    bub.className = 'bub' + (onlyEmoji(m.x) ? ' big' : ''); bub.textContent = m.x;
+  }
   const reacts = document.createElement('div'); reacts.className = 'reacts';
   const time = document.createElement('div'); time.className = 'time'; time.textContent = timeLabel(ts);
   col.append(bub, reacts, time);
   row.append(slot, col);
   box.appendChild(row);
-  attachLongPress(row, key);
+  attachLongPress(row, key); attachSwipe(row, key);
   rowByKey[key] = row; drawReacts(key);
   lastRow = { mid: m.u, ts, el: row };
   if (nearBottom || mine) box.scrollTop = box.scrollHeight;
@@ -695,7 +737,7 @@ function attachLongPress(row, key){
   bub.addEventListener('dblclick', () => react(key, '❤️'));
 }
 function openPicker(row, key){
-  closeOverlays();
+  closeOverlays(); lastPick = Date.now();
   if (navigator.vibrate) navigator.vibrate(10);
   row.classList.add('sel');
   const veil = document.createElement('div'); veil.className = 'veil'; veil.style.background = 'rgba(0,0,0,.25)';
@@ -706,6 +748,9 @@ function openPicker(row, key){
     b.onclick = ev => { ev.stopPropagation(); react(key, e); closeOverlays(); };
     p.appendChild(b);
   });
+  const rb = document.createElement('button'); rb.className = 'rep'; rb.textContent = 'Reply';
+  rb.onclick = ev => { ev.stopPropagation(); closeOverlays(); startReply(key); };
+  p.appendChild(rb);
   veil.onclick = closeOverlays;
   document.body.append(veil, p);
   const r = row.querySelector('.bub').getBoundingClientRect(), pw = p.offsetWidth;
@@ -729,12 +774,13 @@ async function sendRaw(obj){
 async function send(){
   const text = $('input').value.trim();
   if (!text || !fb || !gk) return;
-  $('input').value = ''; grow();
+  const r = replyTo;
+  $('input').value = ''; grow(); clearReply();
   try {
-    await sendRaw({ x: text });
+    await sendRaw({ x: text, ...(r ? { r } : {}) });
     fb.d.set(R('typing/' + me), null).catch(()=>{}); lastTypingSent = 0;
     notifyOthers();
-  } catch(e) { toast('Not sent. Check your connection.'); $('input').value = text; grow(); }
+  } catch(e) { toast('Not sent. Check your connection.'); $('input').value = text; grow(); if (r) startReply(r.k); }
   $('input').focus();
 }
 $('sendBtn').onclick = send;
@@ -753,6 +799,105 @@ $('input').addEventListener('input', () => {
   }
 });
 $('input').addEventListener('focus', () => setTimeout(() => { $('msgs').scrollTop = $('msgs').scrollHeight; }, 300));
+
+/* Replies */
+let replyTo = null, msgByKey = {}, lastPick = 0;
+const snippet = m => m.p ? 'Photo' : String(m.x || '');
+function startReply(key){
+  const m = msgByKey[key]; if (!m) return;
+  replyTo = { k: key, u: m.u, x: snippet(m).slice(0, 120) };
+  const t = $('replyText'); t.textContent = 'Replying to ';
+  const b = document.createElement('b'); b.textContent = m.u === me ? 'yourself' : nameOf(m.u);
+  t.append(b, document.createTextNode(': ' + replyTo.x));
+  $('replyBar').hidden = false; $('input').focus();
+}
+function clearReply(){ replyTo = null; $('replyBar').hidden = true; $('replyText').textContent = ''; }
+$('replyX').onclick = clearReply;
+$('replyX').addEventListener('mousedown', e => e.preventDefault());
+function jumpTo(key){
+  const row = rowByKey[key];
+  if (!row) { toast('That message is too far back'); return; }
+  row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  row.classList.remove('flash'); void row.offsetWidth; row.classList.add('flash');
+}
+// Swipe a message to the right to reply to it.
+function attachSwipe(row, key){
+  const col = row.querySelector('.col'); let x0 = 0, y0 = 0, dx = 0, on = false, dead = false;
+  row.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; dx = 0; on = false; dead = false; }, { passive:true });
+  row.addEventListener('touchmove', e => {
+    if (dead) return;
+    const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0;
+    if (!on) { if (Math.abs(my) > 10) { dead = true; return; } if (mx > 12) on = true; else return; }
+    dx = Math.max(0, Math.min(80, mx)); col.style.transform = `translateX(${dx}px)`;
+  }, { passive:true });
+  const end = () => { if (on && dx > 55) { if (navigator.vibrate) navigator.vibrate(10); startReply(key); } col.style.transform = ''; on = false; };
+  row.addEventListener('touchend', end); row.addEventListener('touchcancel', end);
+}
+
+/* Photos: shrunk and re-encoded on the phone (which also drops location data),
+   encrypted with the group key, stored at images/{id}. Shown only from memory. */
+let blobUrls = [], imgCache = {};
+const io = 'IntersectionObserver' in window
+  ? new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); loadPhoto(e.target); } }), { root: $('msgs'), rootMargin: '800px' })
+  : null;
+async function loadPhoto(ph){
+  const id = ph.dataset.img, my = session;
+  try {
+    let url = imgCache[id];
+    if (!url) {
+      const snap = await fb.d.get(R('images/' + id));
+      if (my !== session) return;
+      if (!snap.exists()) { ph.textContent = 'Photo unavailable'; return; }
+      const bytes = await open_(gk, snap.val());
+      if (my !== session) return;
+      url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' })); imgCache[id] = url; blobUrls.push(url);
+    }
+    const img = new Image(); img.alt = 'Photo'; img.src = url; ph.textContent = ''; ph.appendChild(img);
+  } catch(e) { if (my === session) ph.textContent = 'Photo unavailable'; }
+}
+function openViewer(src){
+  const v = document.createElement('div'); v.className = 'viewer';
+  const img = new Image(); img.src = src; img.alt = 'Photo';
+  const x = document.createElement('button'); x.textContent = 'Close';
+  v.onclick = e => { if (e.target !== img) v.remove(); };
+  v.append(img, x); document.body.appendChild(v);
+}
+function clearMedia(){
+  document.querySelectorAll('.viewer').forEach(v => v.remove());
+  blobUrls.forEach(u => URL.revokeObjectURL(u)); blobUrls = []; imgCache = {};
+}
+async function shrink(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+    const s = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * s)), h = Math.max(1, Math.round(img.naturalHeight * s));
+    const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h);
+    for (const q of [0.8, 0.65, 0.5, 0.4]) {
+      const b = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+      if (b && b.size < 700000) return { bytes: new Uint8Array(await b.arrayBuffer()), w, h };
+    }
+    throw new Error('too big');
+  } finally { URL.revokeObjectURL(url); }
+}
+async function sendPhoto(file){
+  if (!fb || !gk) return;
+  const my = session, r = replyTo; status('Sending photo…');
+  try {
+    const { bytes, w, h } = await shrink(file);
+    if (my !== session) return;
+    const id = newId();
+    await fb.d.set(R('images/' + id), await seal(gk, bytes));
+    if (my !== session) return;
+    await sendRaw({ x: '', p: { id, w, h }, ...(r ? { r } : {}) });
+    if (replyTo === r) clearReply();
+    notifyOthers();
+  } catch(e) { if (my === session) toast('Photo not sent. Try again.'); }
+  if (my === session) status('');
+}
+$('photoBtn').onclick = () => $('photoIn').click();
+$('photoBtn').addEventListener('mousedown', e => e.preventDefault());
+$('photoIn').onchange = e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) sendPhoto(f); };
 
 /* Members sheet */
 $('groupBtn').onclick = openMembers;
@@ -878,19 +1023,16 @@ async function notifyOthers(){
 
 /* Lock / hide */
 function lockMemory(){
-  session++;
-  subs.forEach(u => { try { u(); } catch(e){} }); subs = [];
-  timers.forEach(clearInterval); timers = [];
-  if (fb && me) { fb.d.set(R('presence/' + me), null).catch(()=>{}); fb.d.set(R('typing/' + me), null).catch(()=>{}); }
-  gk = null; gkRaw = null; me = null; roster = {}; rowByKey = {};
-  $('msgs').textContent = '';
-}
-function lock(){
   session++; lastNotify = 0;
   subs.forEach(u => { try { u(); } catch(e){} }); subs = [];
   timers.forEach(clearInterval); timers = [];
   if (fb && me) { fb.d.set(R('presence/' + me), null).catch(()=>{}); fb.d.set(R('typing/' + me), null).catch(()=>{}); }
-  gk = null; gkRaw = null; me = null; roster = {}; rowByKey = {};
+  gk = null; gkRaw = null; me = null; roster = {}; rowByKey = {}; msgByKey = {};
+  clearReply(); clearMedia();
+  $('msgs').textContent = '';
+}
+function lock(){
+  lockMemory();
   closeOverlays(); document.querySelectorAll('.veil').forEach(v => v.remove());
   $('msgs').textContent = ''; $('input').value = ''; $('codeIn').value = ''; $('codeShow').textContent = '';
   pinBuf = ''; drawDots();
