@@ -12,8 +12,10 @@ const out = await p.evaluate(async () => {
   await Promise.all([document.fonts.load('700 80px Cormorant'), document.fonts.load('600 40px Jost')]);
   const { createStage } = await import('/js/scene.js'), { SCENTS } = await import('/js/data.js');
   const s = createStage(document.querySelector('canvas'), { still: true });
-  s.resize(600, 900, 1);
-  return SCENTS.map((x, i) => [x.id, s.portrait(i)]);
+  s.resize(640, 960, 1);
+  const out = [];
+  for (let i = 0; i < SCENTS.length; i++) out.push([SCENTS[i].id, await s.portrait(i)]);
+  return out;
 });
 for (const [id, d] of out) { writeFileSync(new URL(`../assets/${id}.webp`, import.meta.url), Buffer.from(d.split(',')[1], 'base64')); console.log(id); }
 await b.close();

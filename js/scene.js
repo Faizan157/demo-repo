@@ -32,58 +32,75 @@ function studio(renderer) {
   return t;
 }
 
-/* ---------- bottles: the three shapes in the range ---------- */
-const V = (...p) => p.map(q => new T.Vector2(...q));
-const lathe = pts => new T.LatheGeometry(V(...pts), 72);
-function box(w, h, d, r, y) {        // rounded block standing on y
-  const s = new T.Shape(), a = w / 2 - r;
-  s.moveTo(-a, 0); s.lineTo(a, 0); s.lineTo(a, h - 2 * r); s.lineTo(-a, h - 2 * r); s.closePath();
-  const g = new T.ExtrudeGeometry(s, { depth: d - 2 * r, bevelEnabled: true, bevelSize: r, bevelThickness: r, bevelSegments: 5 });
-  g.translate(0, y + r, -(d - 2 * r) / 2);
-  return toCreasedNormals(g, .7);
-}
+/* ---------- bottles: path-traced in tools/studio.py, recombined here ----------
+   Each picture holds K (light off the glass) on the left and T (light through it)
+   on the right. The page shows through wherever T says the glass is clear. */
+const PIC = [2.4, 3.4, .35];          // width, height, centre height of every render
+const FRAMES = 24;                    // square bottle: 180 degrees, then it repeats
 // a printed sheet, bent around a cylinder of radius r (or flat when r = 0)
 const sheet = (r, w, h, y) => (r ? new T.CylinderGeometry(r, r, h, 40, 1, true, -w / r / 2, w / r) : new T.PlaneGeometry(w, h)).translate(0, y, 0);
-
-const BASE = -1.1;
 const SHAPES = {
-  tower: () => ({
-    glass: lathe([[0, BASE], [.5, BASE], [.55, BASE + .05], [.55, 1.03], [.5, 1.1], [.22, 1.12]]),
-    fill: lathe([[0, -.88], [.44, -.88], [.48, -.83], [.48, .9], [.44, .96], [0, .96]]),
-    neck: lathe([[0, 1.1], [.26, 1.1], [.27, 1.13], [.27, 1.32], [0, 1.32]]),
-    cap: lathe([[0, 1.24], [.25, 1.24], [.27, 1.27], [.27, 1.36], [.3, 1.38], [.38, 1.46], [.42, 1.6], [.42, 1.7], [.44, 1.71], [.44, 1.77], [.41, 1.79], [.4, 1.84], [.34, 1.87], [0, 1.88]]),
-    capKind: 'gold', r: .555, print: [.86, 1.6, .06], level: [-.9, 1], tall: 2.98 }),
-  flask: () => ({
-    glass: lathe([[0, BASE], [.66, BASE], [.72, BASE + .06], [.72, .84], [.66, .93], [.24, .96]]),
-    fill: lathe([[0, -.82], [.58, -.82], [.63, -.77], [.63, .7], [.58, .78], [0, .78]]),
-    neck: lathe([[0, .93], [.3, .93], [.3, 1.04], [0, 1.04]]),
-    cap: lathe([[0, .98], [.4, .98], [.42, 1], [.42, 1.82], [.4, 1.85], [0, 1.86]]),
-    capKind: 'wine', r: .725, print: [1.08, 1.42, .03], level: [-.84, .82], tall: 2.96 }),
-  square: () => ({
-    glass: box(1.86, 1.72, .72, .07, BASE), fill: box(1.62, 1.36, .5, .05, -.9),
-    neck: lathe([[0, .6], [.27, .6], [.27, 1.02], [0, 1.02]]), cap: box(.96, .46, .56, .035, .94),
-    capKind: 'gold', r: 0, z: .368, print: [1.4, 1.3, -.2], level: [-.92, .5], tall: 2.5 }),
+  tower: { r: .552, print: [.9, 1.55, .0], level: [-.86, .84], inner: .5 },
+  flask: { r: .722, print: [1.12, 1.4, -.05], level: [-.8, .7], inner: .66 },
+  square: { r: 0, z: .372, print: [1.4, 1.2, -.27], level: [-.86, .34], inner: .81 },
+};
+const loader = new T.TextureLoader();
+const pic = (name, done) => loader.load(new URL(`../assets/render/${name}.webp`, import.meta.url).href, t => {
+  t.colorSpace = T.NoColorSpace; t.anisotropy = 4; t.needsUpdate = true; done?.(t);
+}, undefined, () => done?.(null));
+
+const VERT = 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+const GLASS = `
+varying vec2 u; uniform sampler2D full, empty; uniform float level, inner; uniform vec3 tint;
+vec3 lin(vec3 c){ return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
+vec3 enc(vec3 c){ c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
+void main(){
+  vec2 p = (u - .5) * vec2(${PIC[0]}, ${PIC[1]}) + vec2(0., ${PIC[2]});
+  if (abs(p.x) > 1.1) discard;
+  vec2 a = vec2(u.x * .5, u.y), b = a + vec2(.5, 0.);
+  vec3 K = texture2D(full, a).rgb, X = texture2D(full, b).rgb;
+  if (level < 5.) {                       // still filling: wet below the line, dry above
+    vec3 K0 = texture2D(empty, a).rgb, X0 = texture2D(empty, b).rgb;
+    float h = abs(level - ${PIC[2]}) * inner / 12. + .006;
+    float e = h * sqrt(max(0., 1. - pow(p.x / inner, 2.)));
+    float w = fwidth(p.y), wet = 1. - smoothstep(-w, w, p.y - level + e);
+    float top = (1. - smoothstep(-w, w, p.y - level - e)) * (1. - wet) * step(abs(p.x), inner);
+    K = mix(K0, K, wet); X = mix(X0, X, wet);
+    X = mix(X, enc(tint * .55 + .4), top);
+  }
+  K = lin(max(K - .02, 0.) / .98); X = lin(min(X / .98, 1.));
+  float lo = min(X.r, min(X.g, X.b)), hi = max(X.r, max(X.g, X.b));
+  float dye = clamp(((hi - lo) / max(hi, .02) - .06) / .2, 0., 1.);
+  float glow = 1.18 - .22 * smoothstep(-.9, 1., p.y) - .25 * pow(abs(p.x) / max(inner, .1), 4.);
+  vec3 c = K + ((X - lo) + lo * dye) * glow;                 // juice is lit from behind
+  float clear = enc(vec3(lo * (1. - dye))).r;                // plain glass lets the page through
+  gl_FragColor = vec4(enc(c), 1. - clear);
+}`;
+const CAP = `varying vec2 u; uniform sampler2D map; void main(){ vec4 c = texture2D(map, u); gl_FragColor = vec4(c.rgb * c.a, c.a); }`;
+const layer = (fragmentShader, uniforms, order) => {
+  const m = new T.Mesh(new T.PlaneGeometry(PIC[0], PIC[1]).translate(0, PIC[2], 0), new T.ShaderMaterial({
+    vertexShader: VERT, fragmentShader, uniforms, transparent: true, depthWrite: false, premultipliedAlpha: true }));
+  m.renderOrder = order; m.visible = false; return m;
 };
 
 const logo = new Path2D(LOGO);
 function printTexture(s, w, h, back) {
-  const W = 768, H = Math.round(W * h / w), c = document.createElement('canvas'), x = c.getContext('2d');
+  const W = 1024, H = Math.round(W * h / w), c = document.createElement('canvas'), x = c.getContext('2d');
   c.width = W; c.height = H; x.fillStyle = '#1c0f0a'; x.textAlign = 'center';
   const put = (t, y, size, font, weight = 500, sp = 0) => { x.letterSpacing = sp + 'px'; x.font = `${weight} ${size}px ${font}`;
     const k = Math.min(1, W * .94 / x.measureText(t).width); x.font = `${weight} ${size * k}px ${font}`; x.fillText(t, W / 2, y); };
   if (!back) {
     const k = W * .86 / 932; x.save(); x.translate(W * .07, H * .13); x.scale(k, k); x.fill(logo, 'evenodd'); x.restore();
-    const y = H * .13 + 155 * k + 58;
-    put('PERFUME MADE POETRY', y, 31, 'Jost', 600, 5);
-    x.fillRect(W * .07, y - 13, 60, 4); x.fillRect(W * .93 - 60, y - 13, 60, 4);
-    put(s.name, H * .62, 72, 'Cormorant', 700);
-    put('EXTRAIT DE PARFUM', H * .88, 34, 'Jost', 600, 3); put('100 ml', H * .88 + 42, 30, 'Jost', 600);
+    const y = H * .13 + 155 * k + 74;
+    put('PERFUME MADE POETRY', y, 41, 'Jost', 600, 7);
+    x.fillRect(W * .07, y - 17, 70, 5); x.fillRect(W * .93 - 70, y - 17, 70, 5);
+    put('EXTRAIT DE PARFUM', H * .9, 44, 'Jost', 600, 4); put('100 ml', H * .9 + 56, 40, 'Jost', 600);
   } else {
-    put(s.name, H * .16, 86, 'Cormorant', 700);
+    put(s.name, H * .14, 112, 'Cormorant', 700);
     ['Opening', 'Heart', 'Base'].forEach((k, i) => {
       const y = H * (.34 + i * .22);
-      x.fillRect(W * .1, y - 62, W * .8, 3);
-      put(k, y, 58, 'Cormorant', 700); put(s.notes[i].join(', '), y + 58, 46, 'Jost', 500);
+      x.fillRect(W * .1, y - 84, W * .8, 4);
+      put(k, y - 8, 78, 'Cormorant', 700); put(s.notes[i].join(', '), y + 66, 60, 'Jost', 500);
     });
   }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8;
@@ -91,32 +108,58 @@ function printTexture(s, w, h, back) {
 }
 
 function bottleFactory() {
-  const cache = {}, gold = new T.MeshStandardMaterial({ color: '#e2b562', metalness: 1, roughness: .2 });
-  const wine = new T.MeshPhysicalMaterial({ color: '#3d0c0d', roughness: .3, clearcoat: 1, clearcoatRoughness: .12 });
-  return s => {
-    const k = cache[s.shape] ||= SHAPES[s.shape](), g = new T.Group();
-    const liquid = new T.MeshPhysicalMaterial({ color: s.liquid, emissive: s.liquid, emissiveIntensity: .34, roughness: .25, side: T.DoubleSide, envMapIntensity: .45 });
-    const glass = new T.MeshPhysicalMaterial({ color: '#ffffff', roughness: .03, transparent: true, opacity: .05, depthWrite: false, envMapIntensity: 1 });
-    glass.onBeforeCompile = sh => {  // keep highlights solid while the pane stays clear
-      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>',
-        `float lum = dot(outgoingLight, vec3(.3,.59,.11));
-         float rim = pow(1. - abs(dot(normalize(vViewPosition), normal)), 2.5);
-         diffuseColor.a = clamp(opacity + max(0., lum - .25) * .3 + rim * .45, 0., .92);
-         #include <opaque_fragment>`);
-    };
-    const outer = new T.Mesh(k.glass, glass); outer.renderOrder = 3;
-    const print = back => {
+  const shared = {}, once = (n, done) => { (shared[n] ||= new Promise(r => pic(n, r))).then(done); return shared[n]; };
+  const waits = [];
+  const make = s => {
+    const k = SHAPES[s.shape], g = new T.Group(), spin = new T.Group();
+    const u = { full: { value: null }, empty: { value: null }, level: { value: 9 }, inner: { value: k.inner }, tint: { value: new T.Color(s.liquid) } };
+    const body = layer(GLASS, u, 3), cap = layer(CAP, { map: { value: null } }, 5);
+    const ready = Promise.all([
+      once(`${s.shape}-full-${s.juice}`, t => { u.full.value = t; }), once(`${s.shape}-empty`, t => { u.empty.value = t; }),
+      once(`${s.shape}-cap`, t => { cap.material.uniforms.map.value = t; }),
+    ]).then(() => { g.userData.ready = true; });
+    waits.push(ready);
+    for (const back of [false, true]) {
       const [w, h, y] = k.print;
-      const m = new T.Mesh(sheet(k.r, w, h, y), new T.MeshBasicMaterial({ map: printTexture(s, w, h, back), transparent: true, depthWrite: false }));
+      const m = new T.Mesh(sheet(k.r, w, h, y), new T.MeshBasicMaterial({ map: printTexture(s, w, h, back), transparent: true, opacity: .92, depthWrite: false, toneMapped: false }));
       if (!k.r) m.position.z = back ? -k.z : k.z;
       if (back) m.rotation.y = Math.PI;
-      m.renderOrder = 4; return m;
-    };
-    const cap = new T.Mesh(k.cap, k.capKind === 'gold' ? gold : wine);
-    g.add(new T.Mesh(k.fill, liquid), outer, print(false), print(true), new T.Mesh(k.neck, gold), cap);
-    g.userData = { liquid, cap, level: k.level, tall: k.tall };
+      m.renderOrder = 4; spin.add(m);
+    }
+    g.add(body, spin, cap);
+
+    // round bottles look the same from every side, so only the print turns.
+    // the square one plays a rendered turntable, keeping a few frames on the GPU
+    const keep = new Map(); let want = -1, started = false, base = null;
+    function turntable(angle) {
+      const step = Math.PI / FRAMES, i = Math.round(angle / step), f = mod(i, FRAMES);
+      if (!started) { started = true; for (let j = 0; j < FRAMES; j++) new Image().src = new URL(`../assets/render/turn/${j}.webp`, import.meta.url).href; }
+      want = f;
+      if (!keep.has(f)) {
+        keep.set(f, null);
+        pic(`turn/${f}`, t => {
+          if (!t) return;
+          keep.set(f, t);
+          for (const [j, old] of keep) if (keep.size > 8 && j !== want && j !== f && old && old !== u.full.value) { old.dispose(); keep.delete(j); }
+        });
+      }
+      const t = keep.get(f);
+      if (t) { u.full.value = t; spin.rotation.y = g.userData.held = i * step; return true; }
+      if (g.userData.held !== undefined && u.full.value !== base) { spin.rotation.y = g.userData.held; return true; }
+      return false;
+    }
+    g.userData = { k, ready: false, pose(ry, level, capT) {
+      const on = g.userData.ready; base ||= on ? u.full.value : null;
+      body.visible = spin.visible = on; if (!on) { cap.visible = false; return; }
+      u.level.value = level < 1 ? mix(...k.level, level) - (level <= 0 ? .1 : 0) : 9;
+      const turned = !k.r && level >= 1 && capT >= 1 && turntable(ry);
+      if (!turned) { if (base) u.full.value = base; spin.rotation.y = k.r ? ry : 0; }
+      cap.visible = capT > 0 && !turned; cap.position.y = (1 - capT) * 3;
+    } };
     return g;
   };
+  make.ready = () => Promise.all(waits);
+  return make;
 }
 
 /* ---------- raw materials ---------- */
@@ -171,7 +214,6 @@ export function createStage(canvas, { still = false } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: still });
   renderer.toneMapping = T.NeutralToneMapping;
   renderer.toneMappingExposure = 1.05;
-  renderer.localClippingEnabled = true;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 60);
   cam.position.z = 12;
   scene.environment = studio(renderer);
@@ -182,13 +224,11 @@ export function createStage(canvas, { still = false } = {}) {
 
   const sc = document.createElement('canvas'); sc.width = sc.height = 128;
   const sx = sc.getContext('2d'), sg = sx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  sg.addColorStop(0, 'rgba(20,20,10,.5)'); sg.addColorStop(1, 'rgba(20,20,10,0)');
+  sg.addColorStop(0, 'rgba(255,255,255,.9)'); sg.addColorStop(.35, 'rgba(255,255,255,.42)'); sg.addColorStop(1, 'rgba(255,255,255,0)');
   sx.fillStyle = sg; sx.fillRect(0, 0, 128, 128);
   const shTex = new T.CanvasTexture(sc);
-  const shadows = bottles.map(() => {
-    const m = new T.Mesh(new T.PlaneGeometry(2.6, .5), new T.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false }));
-    m.renderOrder = -1; scene.add(m); return m;
-  });
+  const pool = (color, w, h, order) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: shTex, color, transparent: true, depthWrite: false, toneMapped: false })); m.renderOrder = order; scene.add(m); return m; };
+  const shadows = SCENTS.map(s => { const w = SHAPES[s.shape].inner; return [pool('#1a0f08', w * 3.4, .3, -2), pool(s.liquid, w * 4.6, .5, -1)]; });
 
   const rawMat = [.45, .75, .5, .5, .5].map(r => new T.MeshStandardMaterial({ vertexColors: true, roughness: r, side: T.DoubleSide }));
   const rows = rawGeos().map((g, r) => { const m = new T.InstancedMesh(g, rawMat[r], PER_ROW * 2); m.frustumCulled = false; scene.add(m); return m; });
@@ -196,7 +236,7 @@ export function createStage(canvas, { still = false } = {}) {
     x: Math.floor(i / 2) * STEP + (i % 2) * STEP / 2 + rnd() * .22, y: (rnd() - .5) * .42, z: (rnd() - .5) * 1.5,
     rx: rnd() * 6.3, ry: rnd() * 6.3, rz: rnd() * 6.3, s: .72 + rnd() * .5, late: rnd(), a: rnd() * 6.3, v: .4 + rnd() })));
 
-  const plane = new T.Plane(new T.Vector3(0, -1, 0), 0), dummy = new T.Object3D();
+  const dummy = new T.Object3D();
   let vw = 1, vh = 1;                 // world units visible at z = 0
   function resize(w, h, dpr) {
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
@@ -208,7 +248,7 @@ export function createStage(canvas, { still = false } = {}) {
   /* f: film 0..1, k: line-up -> close look 0..1, q: close look 0..1, cur: carousel position */
   function frame({ f, k, q, cur, time }) {
     const narrow = vw < 5, gather = f => ramp(f, .16, .5);
-    const active = mod(Math.round(cur), N), rise = ramp(f, .16, .36), level = ramp(f, .36, .64), capT = ramp(f, .62, .76);
+    const active = mod(Math.round(cur), N), rise = ramp(f, .16, .36), level = ramp(f, .36, .64), capT = ramp(f, .62, .74);
     const spread = ramp(f, .8, .97);
 
     bottles.forEach((b, i) => {
@@ -219,7 +259,7 @@ export function createStage(canvas, { still = false } = {}) {
       // film pose
       const fy = mix(-6, narrow ? -.1 : -.45, rise), fs = narrow ? 1 : 1.4;
       let x = mix(0, lx, spread), y = mix(fy, ly, spread), z = mix(0, -ad * .9, spread), s = mix(fs, ls, spread) * mix(1, edge, spread);
-      let ry = mix(capT * Math.PI * 2, Math.PI * 2 - d * .3, spread), rz = 0;
+      let ry = ramp(f, .77, .9) * Math.PI * 2 - d * .3 * spread, rz = 0;
       if (!on) s *= ramp(f, .8, .88);
       if (k > 0) {                    // close look
         const turn = [0, 1, 2, 3.0].map(v => v * Math.PI);
@@ -232,16 +272,13 @@ export function createStage(canvas, { still = false } = {}) {
       }
       const bob = still ? 0 : Math.sin(time * 1.1 + i) * .035 * Math.max(k, on ? spread : 0);
       b.visible = s > .01;
-      b.position.set(x, y + bob, z); b.scale.setScalar(Math.max(s, .001)); b.rotation.set(0, ry, rz);
-      const u = b.userData, filling = on && level < 1;
-      u.liquid.clippingPlanes = filling ? [plane] : null;
-      if (filling) plane.constant = y + bob + mix(...u.level, level) * s;
-      u.cap.position.y = on ? (1 - capT) * 3 : 0;
-      u.cap.visible = !on || capT > 0;
-      const sh = shadows[i];
-      sh.material.opacity = spread * (1 - ramp(k, 0, .4)) * edge;
-      sh.visible = sh.material.opacity > .01;
-      sh.position.set(x, y - 1.12 * s, z - .1); sh.scale.setScalar(Math.max(s, .001));
+      b.position.set(x, y + bob, z); b.scale.setScalar(Math.max(s, .001)); b.rotation.set(0, 0, rz);
+      if (b.visible) b.userData.pose(ry, on ? level : 1, on ? capT : 1);
+      const o = spread * (1 - ramp(k, 0, .4)) * edge * (b.userData.ready ? 1 : 0);
+      shadows[i].forEach((m, j) => {
+        m.visible = o > .01; m.material.opacity = o * (j ? .55 : .6);
+        m.position.set(x, y - (j ? 1.16 : 1.1) * s, z - .1 - j * .05); m.scale.setScalar(Math.max(s, .001));
+      });
     });
 
     const g = gather(f), orbit = ramp(q, .72, .86) * (k > .99 ? 1 : 0);
@@ -272,11 +309,13 @@ export function createStage(canvas, { still = false } = {}) {
     renderer.render(scene, cam);
   }
   // one bottle alone, used by tools/render-bottles.mjs for the shop pictures
-  function portrait(i) {
-    rows.forEach(m => m.visible = false); shadows.forEach(m => m.visible = false);
-    bottles.forEach((b, j) => { b.visible = i === j; const k = 5.9 / 3.1; b.position.set(0, -2.95 - BASE * k, 0); b.scale.setScalar(k); b.rotation.set(0, -.16, 0); b.userData.cap.position.y = 0; });
+  async function portrait(i) {
+    await make.ready();
+    rows.forEach(m => { m.visible = false; }); shadows.flat().forEach(m => { m.visible = false; });
+    bottles.forEach((b, j) => { const k = 5.9 / 3.1; b.visible = i === j; b.position.set(0, -2.95 + 1.1 * k, 0); b.scale.setScalar(k); b.rotation.set(0, 0, 0); b.userData.pose(0, 1, 1); });
+    await new Promise(r => setTimeout(r, 400));
     renderer.render(scene, cam);
-    return canvas.toDataURL('image/webp', .9);
+    return canvas.toDataURL('image/webp', .94);
   }
   return { resize, frame, portrait, spacing: () => spacing() / vw };
 }
