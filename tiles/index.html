@@ -141,6 +141,15 @@
   .viewer{position:fixed;inset:0;z-index:30;background:#000;display:flex;align-items:center;justify-content:center}
   .viewer img{max-width:100%;max-height:100%;object-fit:contain}
   .viewer button{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:12px;background:rgba(255,255,255,.18);color:#fff}
+  #chatsBtn{position:relative}
+  .udot{position:absolute;top:1px;right:1px;width:10px;height:10px;border-radius:50%;background:#3aa6e8;border:2px solid #0f0f13}
+  .chatrow{display:flex;align-items:center;gap:12px;width:100%;padding:12px 4px;background:none;color:var(--text);border-radius:0;border-bottom:1px solid var(--line);text-align:left;font-weight:400}
+  .chatrow .ci{width:38px;height:38px;border-radius:50%;background:var(--bubble);display:flex;align-items:center;justify-content:center;font-weight:600;flex-shrink:0}
+  .chatrow div{flex:1;min-width:0}
+  .chatrow b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chatrow small{color:var(--muted)}
+  .chatrow.cur .ci{background:#3aa6e8;color:#fff}
+  .chatrow .udot{position:static;border:0;flex-shrink:0}
   .cbtn{background:var(--bubble);color:var(--text);width:36px;height:36px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;flex-shrink:0}
   #callBanner{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#1f3d2a;color:#bdf5cd;font-size:14px}
   #callBanner span{flex:1}
@@ -274,6 +283,7 @@
 <!-- ===== Chat ===== -->
 <section id="chat" hidden>
   <div class="chead">
+    <button class="cbtn" id="chatsBtn" aria-label="Chats"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H9l-4 3v-3H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M19 9h1a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2h-1v2l-3-2h-4"/></svg><i class="udot" id="chatsDot" hidden></i></button>
     <button class="ghead" id="groupBtn">
       <div class="stack" id="stack"></div>
       <div class="gtitle"><b id="gTitle">Chat</b><small id="gSub"></small></div>
@@ -607,6 +617,18 @@ $('useCode').onclick = () => { store.del('sess'); startLogin(); };
 const COLORS = ['#e8833a','#3aa6e8','#d14fa8','#3cb86f','#a066e8','#e85a5a','#2fb3a6','#c9a227'];
 let roster = {}, presence = {}, typing = {}, reactions = {}, subs = [], timers = [];
 let lastRow = null, lastDay = '', rowByKey = {}, chain = Promise.resolve(), session = 0;
+// Several chats in the one group. 'main' is the original chat and keeps its old paths;
+// other chats live under chats/{id}/. Members, online status, photos, files and
+// notification subscriptions are shared by the whole group.
+let chat = store.get('chat') || 'main', chats = {}, lastAt = {}, csubs = [], cgen = 0, chatsLoaded = false;
+const C = p => chat === 'main' ? R(p) : R(`chats/${chat}/${p}`);
+const chatName = id => id === 'main' ? groupName : (chats[id]?.n || 'Chat');
+const seenAll = () => { try { return JSON.parse(store.get('seen') || '{}'); } catch(e) { return {}; } };
+const unread = id => id !== chat && (lastAt[id] || 0) > (seenAll()[id] || 0);
+function markSeen(){
+  const s = seenAll(); s[chat] = Math.max(s[chat] || 0, lastAt[chat] || 0, now()); store.set('seen', JSON.stringify(s));
+}
+function drawChatsDot(){ $('chatsDot').hidden = !['main', ...Object.keys(chats)].some(unread); }
 
 const nameOf = mid => roster[mid]?.n || 'Someone';
 const colorOf = mid => COLORS[(roster[mid]?.c ?? 0) % COLORS.length];
@@ -630,7 +652,7 @@ async function enterChat(){
     const { d } = fb;
     try { groupName = (await openJSON(gk, (await d.get(R('meta'))).val())).name; } catch(e) {}
     if (my !== session) return;
-    $('gTitle').textContent = groupName;
+    $('gTitle').textContent = chatName(chat);
     // roster
     subs.push(d.onValue(R('roster'), async snap => {
       const out = {};
@@ -640,23 +662,26 @@ async function enterChat(){
     }));
     // presence + typing
     subs.push(d.onValue(R('presence'), s => { presence = s.val() || {}; drawHeader(); }));
-    subs.push(d.onValue(R('typing'), s => { typing = s.val() || {}; drawHeader(); }));
     const myId = me, pres = R('presence/' + myId);
     d.onDisconnect(pres).remove();
     const beat = () => d.set(pres, d.serverTimestamp()).catch(()=>{});
     beat(); timers.push(setInterval(beat, 30000), setInterval(() => { drawHeader(); drawTyping(); }, 5000));
-    // reactions
-    watchCall(my);
-    subs.push(d.onValue(R('reactions'), s => { reactions = s.val() || {}; Object.keys(rowByKey).forEach(drawReacts); }));
-    // messages
-    const q = d.query(R('messages'), d.limitToLast(400));
-    subs.push(d.onChildAdded(q, snap => {
-      const key = snap.key, val = snap.val();
-      chain = chain.then(async () => {
-        if (my !== session) return;
-        try { addMessage(key, await openJSON(gk, val), val.t); } catch(e) {}
-      });
+    // the list of chats, and when each last had a message (for the unread dots)
+    subs.push(d.onValue(R('chatlist'), async snap => {
+      const out = {};
+      for (const [id, box] of Object.entries(snap.val() || {})) { try { out[id] = { ...(await openJSON(gk, box)), t: box.t }; } catch(e){} }
+      if (my !== session) return;
+      chats = out; chatsLoaded = true;
+      if (chat !== 'main' && !chats[chat]) { openChat('main'); return; }
+      $('gTitle').textContent = chatName(chat); drawChatsDot();
     }));
+    subs.push(d.onValue(R('last'), s => {
+      if (my !== session) return;
+      lastAt = s.val() || {};
+      if (store.get('seen') === null) { const all = {}; Object.keys(lastAt).forEach(k => all[k] = lastAt[k]); store.set('seen', JSON.stringify(all)); }
+      markSeen(); drawChatsDot();
+    }));
+    openChat(chat);
     status('');
     clearAlerts(); refreshPush();
   } catch(e) { status('Can\'t connect. Check your internet.'); }
@@ -826,13 +851,14 @@ function closeOverlays(){ document.querySelectorAll('.veil,.picker,.menu').forEa
 async function react(key, e){
   if (!fb) return;
   const cur = (reactions[key] || {})[me];
-  try { await fb.d.set(R(`reactions/${key}/${me}`), cur === e ? null : e); } catch(err) {}
+  try { await fb.d.set(C(`reactions/${key}/${me}`), cur === e ? null : e); } catch(err) {}
 }
 
 /* Sending */
 async function sendRaw(obj){
   const box = await sealJSON(gk, { u: me, ...obj });
-  await fb.d.push(R('messages'), { ...box, t: fb.d.serverTimestamp() });
+  await fb.d.push(C('messages'), { ...box, t: fb.d.serverTimestamp() });
+  fb.d.set(R('last/' + chat), fb.d.serverTimestamp()).catch(()=>{});
 }
 async function send(){
   const text = $('input').value.trim();
@@ -841,7 +867,7 @@ async function send(){
   $('input').value = ''; grow(); clearReply();
   try {
     await sendRaw({ x: text, ...(r ? { r } : {}) });
-    fb.d.set(R('typing/' + me), null).catch(()=>{}); lastTypingSent = 0;
+    fb.d.set(C('typing/' + me), null).catch(()=>{}); lastTypingSent = 0;
     notifyOthers();
   } catch(e) { toast('Not sent. Check your connection.'); $('input').value = text; grow(); if (r) startReply(r.k); }
   $('input').focus();
@@ -858,7 +884,7 @@ $('input').addEventListener('input', () => {
   if (!fb || !me) return;
   if (Date.now() - lastTypingSent > 2500 && $('input').value.trim()) {
     lastTypingSent = Date.now();
-    fb.d.set(R('typing/' + me), fb.d.serverTimestamp()).catch(()=>{});
+    fb.d.set(C('typing/' + me), fb.d.serverTimestamp()).catch(()=>{});
   }
 });
 $('input').addEventListener('focus', () => setTimeout(() => { $('msgs').scrollTop = $('msgs').scrollHeight; }, 300));
@@ -1156,16 +1182,16 @@ function closeVideoRec(){
 const ICE_URL = NOTIFY_URL ? NOTIFY_URL.replace(/\/+$/, '') + '/ice' : '';
 let callNow = null, callPeers = {}, callUnsub = [], cs = null;
 const livePeers = () => Object.entries(callPeers).filter(([m, t]) => typeof t === 'number' && now() - t < 60000).map(([m]) => m);
-function watchCall(my){
+function watchCall(my, g){
   const { d } = fb;
-  subs.push(d.onValue(R('call'), async snap => {
+  csubs.push(d.onValue(C('call'), async snap => {
     let c = null;
     try { if (snap.exists()) c = await openJSON(gk, snap.val()); } catch(e) {}
-    if (my !== session) return;
+    if (my !== session || g !== cgen) return;
     if ((c && c.id) !== (callNow && callNow.id)) {
       callUnsub.forEach(u => { try { u(); } catch(e) {} }); callUnsub = []; callPeers = {};
-      if (c && c.id) callUnsub.push(d.onValue(R(`rtc/${c.id}/peers`), s => {
-        if (my !== session) return;
+      if (c && c.id) callUnsub.push(d.onValue(C(`rtc/${c.id}/peers`), s => {
+        if (my !== session || g !== cgen) return;
         callPeers = s.val() || {}; drawBanner(); if (cs && cs.id === c.id) syncPeers();
       }));
     }
@@ -1187,7 +1213,7 @@ async function startCall(k){
   if (callNow && livePeers().length) { joinCall(callNow.id, callNow.k); return; }
   const id = newId();
   try {
-    await fb.d.set(R('call'), { ...(await sealJSON(gk, { id, k, by: me })), t: fb.d.serverTimestamp() });
+    await fb.d.set(C('call'), { ...(await sealJSON(gk, { id, k, by: me })), t: fb.d.serverTimestamp() });
     if (!(await joinCall(id, k))) return;
     sendRaw({ s: 'sys', x: `${nameOf(me)} started a ${k === 'video' ? 'video' : 'voice'} call` }).catch(() => {});
     notifyOthers('call');
@@ -1220,8 +1246,8 @@ async function joinCall(id, k){
   if (cs !== st || my !== session) { st.local.getTracks().forEach(t => t.stop()); return false; }
   if (k === 'video') $('selfView').srcObject = st.local;
   const { d } = fb;
-  st.subs.push(d.onChildAdded(R(`rtc/${id}/sig/${me}`), snap => onSig(st, snap.key, snap.val())));
-  const mine = R(`rtc/${id}/peers/${me}`);
+  st.subs.push(d.onChildAdded(C(`rtc/${id}/sig/${me}`), snap => onSig(st, snap.key, snap.val())));
+  const mine = C(`rtc/${id}/peers/${me}`);
   d.onDisconnect(mine).remove();
   const beat = () => d.set(mine, d.serverTimestamp()).catch(() => {});
   await beat();
@@ -1231,7 +1257,7 @@ async function joinCall(id, k){
   return true;
 }
 async function sendSig(st, to, y, data){
-  await fb.d.push(R(`rtc/${st.id}/sig/${to}`), await sealJSON(gk, { f: me, y, d: data }));
+  await fb.d.push(C(`rtc/${st.id}/sig/${to}`), await sealJSON(gk, { f: me, y, d: data }));
 }
 function syncPeers(){
   const st = cs; if (!st || !st.local) return;
@@ -1262,7 +1288,7 @@ function onSig(st, key, val){
   st.chain = st.chain.then(async () => {
     if (cs !== st) return;
     let s; try { s = await openJSON(gk, val); } catch(e) { return; }
-    fb.d.set(R(`rtc/${st.id}/sig/${me}/${key}`), null).catch(() => {});
+    fb.d.set(C(`rtc/${st.id}/sig/${me}/${key}`), null).catch(() => {});
     const m = s.f; if (!m || m === me || cs !== st) return;
     let pc = st.pcs[m];
     try {
@@ -1354,10 +1380,86 @@ function leaveCall(){
   st.local?.getTracks().forEach(t => t.stop());
   st.ui?.remove();
   if (fb && me) {
-    fb.d.set(R(`rtc/${st.id}/peers/${me}`), null).catch(() => {});
-    if (!livePeers().filter(m => m !== me).length) { fb.d.set(R(`rtc/${st.id}`), null).catch(() => {}); fb.d.set(R('call'), null).catch(() => {}); }
+    fb.d.set(C(`rtc/${st.id}/peers/${me}`), null).catch(() => {});
+    if (!livePeers().filter(m => m !== me).length) { fb.d.set(C(`rtc/${st.id}`), null).catch(() => {}); fb.d.set(C('call'), null).catch(() => {}); }
   }
   drawBanner();
+}
+
+/* ================= Multiple chats ================= */
+function openChat(id){
+  if (!fb || !gk) return;
+  const my = session;
+  if (cs) leaveCall();
+  if (me) fb.d.set(C('typing/' + me), null).catch(()=>{});
+  csubs.forEach(u => { try { u(); } catch(e){} }); csubs = [];
+  unwatchCall(); stopRec(true); closeVideoRec();
+  const g = ++cgen;
+  chat = id; store.set('chat', id);
+  typing = {}; reactions = {}; rowByKey = {}; msgByKey = {}; clearReply(); clearMedia();
+  lastRow = null; lastDay = ''; chain = Promise.resolve(); lastTypingSent = 0;
+  $('msgs').textContent = ''; $('typingRow').hidden = true; $('input').value = ''; grow();
+  $('gTitle').textContent = chatName(id); drawHeader();
+  const { d } = fb;
+  csubs.push(d.onValue(C('typing'), s => { if (g !== cgen) return; typing = s.val() || {}; drawHeader(); }));
+  watchCall(my, g);
+  csubs.push(d.onValue(C('reactions'), s => { if (g !== cgen) return; reactions = s.val() || {}; Object.keys(rowByKey).forEach(drawReacts); }));
+  const q = d.query(C('messages'), d.limitToLast(400));
+  csubs.push(d.onChildAdded(q, snap => {
+    const key = snap.key, val = snap.val();
+    chain = chain.then(async () => {
+      if (my !== session || g !== cgen) return;
+      try { addMessage(key, await openJSON(gk, val), val.t); } catch(e) {}
+    });
+  }));
+  markSeen(); drawChatsDot();
+}
+$('chatsBtn').onclick = openChats;
+function openChats(){
+  closeOverlays();
+  const veil = document.createElement('div'); veil.className = 'veil';
+  const sh = document.createElement('div'); sh.className = 'sheet';
+  veil.onclick = e => { if (e.target === veil) veil.remove(); };
+  const h = document.createElement('h3'); h.textContent = 'Chats'; sh.appendChild(h);
+  const ids = ['main', ...Object.keys(chats).sort((a, b) => (chats[a].t || 0) - (chats[b].t || 0))];
+  ids.forEach(id => {
+    const b = document.createElement('button'); b.className = 'chatrow' + (id === chat ? ' cur' : ''); b.dataset.chat = id;
+    const ic = document.createElement('span'); ic.className = 'ci'; ic.textContent = (chatName(id)[0] || '#').toUpperCase();
+    const info = document.createElement('div');
+    const n = document.createElement('b'); n.textContent = chatName(id);
+    const sm = document.createElement('small');
+    sm.textContent = id === chat ? 'Open now' : lastAt[id] ? `Last message ${dayLabel(lastAt[id]) === 'Today' ? timeLabel(lastAt[id]) : dayLabel(lastAt[id])}` : 'No messages yet';
+    info.append(n, sm); b.append(ic, info);
+    if (unread(id)) { const dot = document.createElement('i'); dot.className = 'udot'; b.appendChild(dot); }
+    b.onclick = () => {
+      if (id === chat) { veil.remove(); return; }
+      if (cs && !confirm('Switching chats ends your call. Switch anyway?')) return;
+      veil.remove(); openChat(id);
+    };
+    sh.appendChild(b);
+  });
+  const add = document.createElement('div');
+  add.innerHTML = '<label>New chat</label>';
+  const inp = document.createElement('input'); inp.placeholder = 'Chat name'; inp.maxLength = 30;
+  const err = document.createElement('div'); err.className = 'err';
+  const row = document.createElement('div'); row.className = 'row2';
+  const mk = document.createElement('button'); mk.textContent = 'Create chat'; row.appendChild(mk);
+  const note = document.createElement('p'); note.className = 'note';
+  note.textContent = 'Everyone in the group can see and join every chat.';
+  add.append(inp, err, row, note); sh.appendChild(add);
+  mk.onclick = async () => {
+    const n = inp.value.trim(); if (!n) { err.textContent = 'Type a name first.'; return; }
+    if (cs && !confirm('Making a chat ends your call. Continue?')) return;
+    mk.disabled = true; err.textContent = 'Creating…';
+    try {
+      const id = newId(), t = Date.now();
+      await fb.d.set(R('chatlist/' + id), { ...(await sealJSON(gk, { n, by: me })), t: fb.d.serverTimestamp() });
+      chats[id] = chats[id] || { n, by: me, t };
+      veil.remove(); openChat(id);
+      sendRaw({ s:'sys', x:`${nameOf(me)} made this chat` }).catch(()=>{});
+    } catch(e) { err.textContent = 'Couldn\'t make the chat. Check your connection.'; mk.disabled = false; }
+  };
+  veil.appendChild(sh); document.body.appendChild(veil);
 }
 
 /* Members sheet */
@@ -1488,8 +1590,10 @@ function lockMemory(){
   session++; lastNotify = 0;
   subs.forEach(u => { try { u(); } catch(e){} }); subs = [];
   timers.forEach(clearInterval); timers = [];
-  if (fb && me) { fb.d.set(R('presence/' + me), null).catch(()=>{}); fb.d.set(R('typing/' + me), null).catch(()=>{}); }
+  if (fb && me) { fb.d.set(R('presence/' + me), null).catch(()=>{}); fb.d.set(C('typing/' + me), null).catch(()=>{}); }
   leaveCall(); stopRec(true); closeVideoRec();
+  csubs.forEach(u => { try { u(); } catch(e){} }); csubs = []; cgen++;
+  chats = {}; lastAt = {}; chatsLoaded = false; $('chatsDot').hidden = true;
   gk = null; gkRaw = null; me = null; roster = {}; rowByKey = {}; msgByKey = {};
   clearReply(); clearMedia(); unwatchCall();
   $('msgs').textContent = '';

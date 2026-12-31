@@ -87,6 +87,65 @@
               }
             }
           }
+        },
+        "chatlist": {
+          "$cid": {
+            ".write": "auth != null && !data.exists()",
+            ".validate": "newData.hasChildren(['c', 'iv']) && newData.child('c').isString() && newData.child('c').val().length < 2000 && newData.child('iv').isString()"
+          }
+        },
+        "last": {
+          "$cid": {
+            ".write": "auth != null",
+            ".validate": "newData.isNumber()"
+          }
+        },
+        "chats": {
+          "$cid": {
+            "messages": {
+              "$msg": {
+                ".write": "auth != null && !data.exists()",
+                ".validate": "newData.hasChildren(['c', 'iv', 't']) && newData.child('c').isString() && newData.child('c').val().length < 12000 && newData.child('iv').isString()"
+              }
+            },
+            "typing": {
+              "$mid": {
+                ".write": "auth != null",
+                ".validate": "newData.isNumber()"
+              }
+            },
+            "reactions": {
+              "$msg": {
+                "$mid": {
+                  ".write": "auth != null",
+                  ".validate": "newData.isString() && newData.val().length <= 16"
+                }
+              }
+            },
+            "call": {
+              ".write": "auth != null",
+              ".validate": "!newData.exists() || (newData.hasChildren(['c', 'iv']) && newData.child('c').isString() && newData.child('c').val().length < 2000 && newData.child('iv').isString())"
+            },
+            "rtc": {
+              "$call": {
+                ".write": "auth != null && !newData.exists()",
+                "peers": {
+                  "$mid": {
+                    ".write": "auth != null",
+                    ".validate": "newData.isNumber()"
+                  }
+                },
+                "sig": {
+                  "$to": {
+                    "$m": {
+                      ".write": "auth != null && (!data.exists() || !newData.exists())",
+                      ".validate": "newData.hasChildren(['c', 'iv']) && newData.child('c').isString() && newData.child('c').val().length < 20000 && newData.child('iv').isString()"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

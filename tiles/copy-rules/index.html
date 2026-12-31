@@ -114,6 +114,65 @@ pre{background:var(--box);border-radius:12px;padding:14px;font-size:13px;overflo
               }
             }
           }
+        },
+        &quot;chatlist&quot;: {
+          &quot;$cid&quot;: {
+            &quot;.write&quot;: &quot;auth != null &amp;&amp; !data.exists()&quot;,
+            &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;c&#x27;, &#x27;iv&#x27;]) &amp;&amp; newData.child(&#x27;c&#x27;).isString() &amp;&amp; newData.child(&#x27;c&#x27;).val().length &lt; 2000 &amp;&amp; newData.child(&#x27;iv&#x27;).isString()&quot;
+          }
+        },
+        &quot;last&quot;: {
+          &quot;$cid&quot;: {
+            &quot;.write&quot;: &quot;auth != null&quot;,
+            &quot;.validate&quot;: &quot;newData.isNumber()&quot;
+          }
+        },
+        &quot;chats&quot;: {
+          &quot;$cid&quot;: {
+            &quot;messages&quot;: {
+              &quot;$msg&quot;: {
+                &quot;.write&quot;: &quot;auth != null &amp;&amp; !data.exists()&quot;,
+                &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;c&#x27;, &#x27;iv&#x27;, &#x27;t&#x27;]) &amp;&amp; newData.child(&#x27;c&#x27;).isString() &amp;&amp; newData.child(&#x27;c&#x27;).val().length &lt; 12000 &amp;&amp; newData.child(&#x27;iv&#x27;).isString()&quot;
+              }
+            },
+            &quot;typing&quot;: {
+              &quot;$mid&quot;: {
+                &quot;.write&quot;: &quot;auth != null&quot;,
+                &quot;.validate&quot;: &quot;newData.isNumber()&quot;
+              }
+            },
+            &quot;reactions&quot;: {
+              &quot;$msg&quot;: {
+                &quot;$mid&quot;: {
+                  &quot;.write&quot;: &quot;auth != null&quot;,
+                  &quot;.validate&quot;: &quot;newData.isString() &amp;&amp; newData.val().length &lt;= 16&quot;
+                }
+              }
+            },
+            &quot;call&quot;: {
+              &quot;.write&quot;: &quot;auth != null&quot;,
+              &quot;.validate&quot;: &quot;!newData.exists() || (newData.hasChildren([&#x27;c&#x27;, &#x27;iv&#x27;]) &amp;&amp; newData.child(&#x27;c&#x27;).isString() &amp;&amp; newData.child(&#x27;c&#x27;).val().length &lt; 2000 &amp;&amp; newData.child(&#x27;iv&#x27;).isString())&quot;
+            },
+            &quot;rtc&quot;: {
+              &quot;$call&quot;: {
+                &quot;.write&quot;: &quot;auth != null &amp;&amp; !newData.exists()&quot;,
+                &quot;peers&quot;: {
+                  &quot;$mid&quot;: {
+                    &quot;.write&quot;: &quot;auth != null&quot;,
+                    &quot;.validate&quot;: &quot;newData.isNumber()&quot;
+                  }
+                },
+                &quot;sig&quot;: {
+                  &quot;$to&quot;: {
+                    &quot;$m&quot;: {
+                      &quot;.write&quot;: &quot;auth != null &amp;&amp; (!data.exists() || !newData.exists())&quot;,
+                      &quot;.validate&quot;: &quot;newData.hasChildren([&#x27;c&#x27;, &#x27;iv&#x27;]) &amp;&amp; newData.child(&#x27;c&#x27;).isString() &amp;&amp; newData.child(&#x27;c&#x27;).val().length &lt; 20000 &amp;&amp; newData.child(&#x27;iv&#x27;).isString()&quot;
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     }

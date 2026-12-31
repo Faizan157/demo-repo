@@ -20,6 +20,7 @@ A private group chat for a few friends (3 people) that looks and works like a no
   - `test2.js`: regression tests (offline retry, code screen survives leaving app, emoji sizing, no listener leaks, PIN lockout).
   - `test4.js`: photos (shrink to 1600px JPEG under 700 KB, encrypted, viewer, wiped on hide) and replies (picker Reply, reply bar, quote, jump to original).
   - `test5.js`: voice and video messages and calls, with two browsers (Chromium fake camera/mic); `db.js` copies each page's writes to the other through `__relay`/`__applyRemote`.
+  - `test6.js`: multiple chats with two browsers (separate messages, reactions and typing per chat, unread dots, encrypted names, last chat reopens).
   - `test3.js`: notifications (encrypted subscription, who gets pinged, 30s throttle, logout cleanup, sw.js run in a fake worker environment because headless Chromium crashes on real pushes). Overrides `Notification.permission`, which headless Chromium misreports as 'denied'.
   - Run: `cd tiles && python3 -m http.server 8765 &` then `node testing/test2.js`, `test3.js`, `test4.js shots-dir` and `test5.js shots-dir`. Needs `playwright` with Chromium.
 
@@ -59,10 +60,14 @@ A private group chat for a few friends (3 people) that looks and works like a no
 | `rtc/{callId}/peers/{mid}` | server timestamp, refreshed every 20s, removed on leave/disconnect | writable |
 | `rtc/{callId}/sig/{toMid}/{pushId}` | encrypted `{f, y: offer\|answer\|ice, d}`, deleted once read | write once or delete |
 | `push/{deviceId}` | encrypted `{m: mid, s: pushSubscription}` + `t` | writable |
+| `chatlist/{chatId}` | encrypted `{n: name, by: mid}` + `t`: the extra chats | write once |
+| `last/{chatId}` | server timestamp of the chat's latest message (`main` for the original chat), for unread dots | writable |
+| `chats/{chatId}/messages`, `typing`, `reactions`, `call`, `rtc` | same as the top-level paths, for that chat | same rules |
 
 The old v1 path `rooms/...` (shared-password version) is no longer allowed by the rules.
 
 ## Chat features (current)
+- Multiple chats: the chats button (left of the header) opens the list. "Main" (shown with the group name) is the original chat and keeps the top-level paths; new chats live under `chats/{id}/`. `C(path)` gives the current chat's path, `R(path)` the group's. Members, presence, photos/files and push subscriptions are shared by the group. Everyone in the group can see every chat (they all use the group key). Unread: `last/{id}` vs `localStorage.seen` (blue dot on the button and in the list). The last chat used reopens (`localStorage.chat`). Switching chats ends your call. Chats can't be renamed or deleted yet.
 - Colored avatar and name per member, consecutive messages grouped, date separators (Today/Yesterday/date).
 - Online status and "X is typing…" (use the server clock via `.info/serverTimeOffset`).
 - Press and hold (or right-click, or double-click for ❤️) for reactions: ❤️ 😂 👍 😮 😢 🔥.
