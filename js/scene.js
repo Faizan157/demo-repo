@@ -51,7 +51,7 @@ const pic = (name, done) => loader.load(new URL(`../assets/render/${name}.webp`,
 
 const VERT = 'varying vec2 u; void main(){ u = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
 const GLASS = `
-varying vec2 u; uniform sampler2D full, empty; uniform float level, inner; uniform vec3 tint;
+varying vec2 u; uniform sampler2D full, empty; uniform float level, inner, brim; uniform vec3 tint;
 vec3 lin(vec3 c){ return mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)); }
 vec3 enc(vec3 c){ c = clamp(c, 0., 1.); return mix(c * 12.92, 1.055 * pow(c, vec3(1. / 2.4)) - .055, step(.0031308, c)); }
 void main(){
@@ -73,7 +73,8 @@ void main(){
   float dye = clamp(((hi - lo) / max(hi, .02) - .16) / .14, 0., 1.);
   float side = min(1., abs(p.x) / inner), glow = 1.16 - .3 * smoothstep(-.9, 1., p.y);
   vec3 juice = pow(tint, vec3(1. + .9 * side * side * side)) * hi * 1.12;   // deeper where the glass curves away
-  vec3 c = K + mix(X, juice, .82) * dye * glow;              // lit from behind
+  float wetted = 1. - smoothstep(brim + .01, brim + .05, p.y);   // never tint the metal
+  vec3 c = K + mix(X, juice, .82 * wetted) * dye * glow;              // lit from behind
   float clear = enc(vec3(lo * (1. - dye))).r;                // plain glass lets the page through
   gl_FragColor = vec4(enc(c), 1. - clear);
 }`;
@@ -113,7 +114,7 @@ function bottleFactory() {
   const waits = [];
   const make = s => {
     const k = SHAPES[s.shape], g = new T.Group(), spin = new T.Group();
-    const u = { full: { value: null }, empty: { value: null }, level: { value: 9 }, inner: { value: k.inner }, tint: { value: new T.Color(s.liquid) } };
+    const u = { full: { value: null }, empty: { value: null }, level: { value: 9 }, inner: { value: k.inner }, brim: { value: k.level[1] }, tint: { value: new T.Color(s.liquid) } };
     const body = layer(GLASS, u, 3), cap = layer(CAP, { map: { value: null } }, 5);
     const ready = Promise.all([
       once(`${s.shape}-full-${s.juice}`, t => { u.full.value = t; }), once(`${s.shape}-empty`, t => { u.empty.value = t; }),
