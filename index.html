@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ameerah perfume</title>
+<meta name="claude:search" content="A scroll-driven 3D shop for Ameerah Perfumes. Rose petals, oud, saffron, magnolia and bergamot swirl into a glass bottle, five perfumes line up in a colour-changing carousel, then one bottle turns through its notes. Visitors pick a size, add bottles to a bag or build a trio, and check out on the store. Product landing page, ecommerce storefront in deep green and gold.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Ameerah Perfumes: extraits de parfum built around oud, rose, saffron and amber. Buy three for $129.">
+<link rel="preload" href="fonts/cormorant.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="-1 -1 934 157"><path fill-rule="evenodd" d="M0 155 31 0H45L70 155H54L33 14 5 155ZM10 118H48V122H10ZM150 0H166L195 128 224 0H238V155H224V22L197 155H191L155 16V155H150ZM328 0H379V4H343V74H370V78H343V151H379V155H328ZM458 0H508V4H473V74H500V78H473V151H508V155H458ZM585 0H618C638 0 645 14 645 40 645 64 638 78 624 81L651 155H634L608 82H600V155H585ZM600 4V78H612C626 78 630 66 630 40 630 14 626 4 612 4ZM722 155 753 0H767L792 155H776L755 14 727 155ZM732 118H770V122H732ZM869 0H884V76H918V0H932V155H918V80H884V155H869Z"/></symbol></svg>
+<a class="skip" href="#shop">Skip to the shop</a>
+<header>
+  <a class="logo" href="#film" aria-label="Ameerah, back to top"><svg class="lg" viewBox="-1 -1 934 157" aria-hidden="true"><use href="#logo"/></svg></a>
+  <nav id="nav" aria-label="Main"><a href="#scents">Scents</a><a href="#inside">Notes</a><a href="#shop">Shop</a><a href="#trio">Trio</a></nav>
+  <button id="bagBtn">Bag <span id="count">0</span></button>
+</header>
+<canvas id="stage" aria-hidden="true"></canvas>
+
+<main>
+<section id="film">
+  <div class="pin">
+    <ul id="raws" aria-label="Raw materials"></ul>
+    <div class="cap hero"><h1 aria-label="Ameerah"><svg class="lg" viewBox="-1 -1 934 157" aria-hidden="true"><use href="#logo"/></svg></h1><p>Perfume made poetry. Scroll to make a bottle.</p></div>
+    <div class="cap"><h2>Everything goes in</h2><p>Rose, oud, saffron, magnolia, bergamot.</p></div>
+    <div class="cap"><h2>Then it’s poured</h2><p>Extrait de parfum, in 50 ml and 100 ml.</p></div>
+    <div class="cap"><h2>Then it’s capped</h2><p>Gold or deep burgundy, depending on the bottle.</p></div>
+    <div class="cap"><h2>Meet five of them</h2><p>There are more than 70 in the full shop.</p></div>
+  </div>
+</section>
+
+<section id="scents" aria-label="Scents">
+  <div class="pin">
+    <div id="swipe"></div>
+    <img id="fallback" class="fb" alt="">
+    <div class="pick">
+      <button id="prev" class="arrow" aria-label="Previous scent"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <div aria-live="polite"><h2 id="scentName"></h2><p id="scentLine"></p></div>
+      <button id="next" class="arrow" aria-label="Next scent"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <div class="under"><div id="dots"></div><button id="scentAdd" class="solid"></button></div>
+    </div>
+  </div>
+</section>
+
+<section id="inside" aria-label="Notes">
+  <div class="pin back" aria-hidden="true"><svg viewBox="0 0 1000 500"><ellipse cx="500" cy="250" rx="480" ry="150"/><ellipse cx="500" cy="250" rx="380" ry="105"/></svg><b id="num">01</b></div>
+  <div class="pin front">
+    <img id="fallback2" class="fb" alt="">
+    <div id="chapters"><article><h2></h2><h3></h3><p></p></article><article><h2></h2><h3></h3><p></p></article><article><h2></h2><h3></h3><p></p></article><article><h2></h2><h3></h3><p></p></article></div>
+    <div id="rail">
+      <button aria-label="Top notes"><svg viewBox="0 0 24 24"><path d="M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z"/></svg></button>
+      <button aria-label="Heart notes"><svg viewBox="0 0 24 24"><path d="M12 20C5 15 3 12 3 8.500a4.500 4.500 0 019-1 4.500 4.500 0 019 1C21 12 19 15 12 20z"/></svg></button>
+      <button aria-label="Base notes"><svg viewBox="0 0 24 24"><path d="M12 21v-8M12 13c-5 0-7-3-7-8 5 0 7 3 7 8zM12 16c4 0 6-2 6-6-4 0-6 2-6 6z"/></svg></button>
+      <button aria-label="How to wear it"><svg viewBox="0 0 24 24"><path d="M6 21V11h8v10zM8 11V7h4v4M16 6h1M19 4h1M19 8h1"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<section id="shop">
+  <div class="wrap"><h2>Pick your bottle</h2><div id="sizes" role="group" aria-label="Bottle size"></div></div>
+  <ul id="cards"></ul>
+  <div class="wrap more"><a href="https://ameerahperfume.com/collections/all">See the full collection</a><a href="https://ameerahperfume.com/collections/mens-collection">For him</a><a href="https://ameerahperfume.com/collections/womens-collection">For her</a><a href="https://ameerahperfume.com/collections/unisex-collection">Unisex</a><a href="https://ameerahperfume.com/collections/attar-collection">Attars</a></div>
+</section>
+
+<section id="trio">
+  <div class="wrap two">
+    <div>
+      <h2>Build your trio</h2>
+      <p class="sub">Any three 100 ml bottles. <mark id="save"></mark></p>
+      <div id="picks"></div>
+    </div>
+    <div class="boxed">
+      <div class="lid"><svg class="lg" viewBox="-1 -1 934 157" aria-hidden="true"><use href="#logo"/></svg></div>
+      <div id="slots"><button data-id="-"></button><button data-id="-"></button><button data-id="-"></button></div>
+      <div class="bar"><span id="picked" aria-live="polite"></span><button id="addTrio"></button></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <dl class="wrap facts"><div><dt>3 to 5 days</dt><dd>Standard delivery. Express takes 1 to 2.</dd></div><div><dt>50+ countries</dt><dd>International orders take 5 to 10 business days.</dd></div><div><dt>30-day returns</dt><dd>On unused, unopened bottles.</dd></div></dl>
+  <div class="wrap mark" aria-hidden="true"><svg class="lg" viewBox="-1 -1 934 157" aria-hidden="true"><use href="#logo"/></svg></div>
+  <nav class="wrap foot" aria-label="Footer"><a href="https://ameerahperfume.com/pages/about-us-ameerah-perfumes">About us</a><a href="https://ameerahperfume.com/pages/contact">Contact</a><a href="https://www.instagram.com/ameerahperfume/">Instagram</a><a href="https://www.facebook.com/profile.php?id=61586652314223">Facebook</a><a href="https://ameerahperfume.com/policies/shipping-policy">Shipping</a><a href="https://ameerahperfume.com/policies/refund-policy">Refunds</a><a href="https://ameerahperfume.com/policies/privacy-policy">Privacy</a></nav>
+</footer>
+
+<dialog id="bag" aria-label="Your bag">
+  <div class="top"><h2>Your bag</h2><button id="closeBag" aria-label="Close bag">×</button></div>
+  <ul id="lines"></ul>
+  <div class="sum"><span>Subtotal</span><b id="total"></b></div>
+  <a id="checkout" class="solid" href="https://ameerahperfume.com/cart">Check out on ameerahperfume.com</a>
+  <p id="payNote" hidden>The trio price is confirmed at checkout.</p>
+</dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
