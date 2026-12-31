@@ -70,9 +70,10 @@ void main(){
   }
   K = lin(max(K - .02, 0.) / .98); X = lin(min(X / .98, 1.));
   float lo = min(X.r, min(X.g, X.b)), hi = max(X.r, max(X.g, X.b));
-  float dye = clamp(((hi - lo) / max(hi, .02) - .06) / .2, 0., 1.);
-  float glow = 1.18 - .22 * smoothstep(-.9, 1., p.y) - .25 * pow(abs(p.x) / max(inner, .1), 4.);
-  vec3 c = K + ((X - lo) + lo * dye) * glow;                 // juice is lit from behind
+  float dye = clamp(((hi - lo) / max(hi, .02) - .16) / .14, 0., 1.);
+  float side = min(1., abs(p.x) / inner), glow = 1.16 - .3 * smoothstep(-.9, 1., p.y);
+  vec3 juice = pow(tint, vec3(1. + .9 * side * side * side)) * hi * 1.12;   // deeper where the glass curves away
+  vec3 c = K + mix(X, juice, .82) * dye * glow;              // lit from behind
   float clear = enc(vec3(lo * (1. - dye))).r;                // plain glass lets the page through
   gl_FragColor = vec4(enc(c), 1. - clear);
 }`;
@@ -151,7 +152,8 @@ function bottleFactory() {
     g.userData = { k, ready: false, pose(ry, level, capT) {
       const on = g.userData.ready; base ||= on ? u.full.value : null;
       body.visible = spin.visible = on; if (!on) { cap.visible = false; return; }
-      u.level.value = level < 1 ? mix(...k.level, level) - (level <= 0 ? .1 : 0) : 9;
+      u.level.value = level < 1 ? level > .01 ? mix(...k.level, level) : -3 : 9;
+      spin.children.forEach(m => { m.material.opacity = .92 * ramp(level, .55, 1); });
       const turned = !k.r && level >= 1 && capT >= 1 && turntable(ry);
       if (!turned) { if (base) u.full.value = base; spin.rotation.y = k.r ? ry : 0; }
       cap.visible = capT > 0 && !turned; cap.position.y = (1 - capT) * 3;
@@ -243,7 +245,7 @@ export function createStage(canvas, { still = false } = {}) {
     cam.aspect = w / h; cam.updateProjectionMatrix();
     vh = 2 * 12 * Math.tan(Math.PI / 12); vw = vh * cam.aspect;
   }
-  const spacing = () => clamp(vw * .19, 1.02, 1.95);
+  const spacing = () => clamp(vw * .19, 1.12, 1.95);
 
   /* f: film 0..1, k: line-up -> close look 0..1, q: close look 0..1, cur: carousel position */
   function frame({ f, k, q, cur, time }) {
@@ -259,7 +261,7 @@ export function createStage(canvas, { still = false } = {}) {
       // film pose
       const fy = mix(-6, narrow ? -.1 : -.45, rise), fs = narrow ? 1 : 1.4;
       let x = mix(0, lx, spread), y = mix(fy, ly, spread), z = mix(0, -ad * .9, spread), s = mix(fs, ls, spread) * mix(1, edge, spread);
-      let ry = ramp(f, .77, .9) * Math.PI * 2 - d * .3 * spread, rz = 0;
+      let ry = ramp(f, .77, .9) * Math.PI * 2 - d * (SCENTS[i].shape === 'square' ? .11 : .3) * spread, rz = 0;
       if (!on) s *= ramp(f, .8, .88);
       if (k > 0) {                    // close look
         const turn = [0, 1, 2, 3.0].map(v => v * Math.PI);
@@ -267,7 +269,7 @@ export function createStage(canvas, { still = false } = {}) {
         const spin = mix(turn[n], turn[Math.min(3, n + 1)], t) + ramp(q, .84, .96) * Math.PI;
         if (on) {
           x = mix(x, 0, k); y = mix(y, narrow ? .5 : -.5, k); z = mix(z, 0, k); s = mix(s, narrow ? 1.02 : 1.42, k);
-          ry += k * (-.24) + spin; rz = -.13 * k + Math.sin(k * Math.PI) * .25;
+          ry += k * (SCENTS[i].shape === 'square' ? -.13 : -.24) + spin; rz = -.13 * k + Math.sin(k * Math.PI) * .25;
         } else { y += k * 5 * (1 + ad * .3); s *= 1 - ramp(k, .5, 1); }
       }
       const bob = still ? 0 : Math.sin(time * 1.1 + i) * .035 * Math.max(k, on ? spread : 0);

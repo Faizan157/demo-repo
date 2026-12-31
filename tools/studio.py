@@ -153,7 +153,8 @@ def shoot(out, shape, kind, colour, deg):
     solid = D.collections.new('solid')
     for o in s.objects:
         if o.type == 'MESH' and o.data.materials[0].name == 'gold': solid.objects.link(o)
-    for l in (light('panelL', 6, 9, (-5, -9, 2.5), 620, (1, .95, .88)), light('panelR', 3, 9, (7, -7, 3), 260, (1, .9, .78)), light('floor', 12, 5, (0, -6, -6), 420, (1, .8, .6)), light('panelF', 20, 3.2, (0, -13, 3.6), 250, (1, .95, .88))):
+    flat = .28 if shape == 'square' else 1   # flat gold faces mirror a whole panel at once
+    for l in (light('panelL', 6, 9, (-5, -9, 2.5), 620 * flat, (1, .95, .88)), light('panelR', 3, 9, (7, -7, 3), 260 * flat, (1, .9, .78)), light('floor', 12, 5, (0, -6, -6), 420, (1, .8, .6)), light('panelF', 20, 3.2, (0, -13, 3.6), 250, (1, .95, .88))):
         l.light_linking.receiver_collection = solid
     a = render('/tmp/%d.exr' % os.getpid()); K = a[..., :3]
     K = np.where(K > .7, .7 + .3 * (1 - np.exp(-(K - .7) / .3)), K)
