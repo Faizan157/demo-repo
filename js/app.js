@@ -150,15 +150,17 @@ rail.forEach((b, i) => b.onclick = () => scrollTo({
   top: inside.offsetTop + (inside.offsetHeight - innerHeight) * (i + .5) / 4, behavior: calm.matches ? 'auto' : 'smooth' }));
 const navs = $$('#nav a');
 function dom(r) {
-  const i = r.f < .15 ? 0 : r.f < .4 ? 1 : r.f < .62 ? 2 : r.f < .82 ? 3 : 4;
+  const i = r.f < .13 ? 0 : r.f < .42 ? 1 : r.f < .8 ? 2 : 3;
   caps.forEach((c, j) => c.classList.toggle('on', j === i));
-  $('#raws').classList.toggle('on', r.f < .13);
+  $('#raws').classList.toggle('on', r.f < .1);
   $('.pick').style.opacity = 1 - clamp(r.k * 3);
   const c = Math.min(3, Math.floor(r.q * 4));
   if (c !== chapter) {
     chapter = c; nums.textContent = '0' + (c + 1);
     arts.forEach((a, j) => a.classList.toggle('on', j === c)); rail.forEach((b, j) => b.setAttribute('aria-current', j === c));
   }
+  document.body.classList.toggle('reading', !r.live);
+  $('#film .back').style.setProperty('--f', r.f.toFixed(3));
   let here = '';
   navs.forEach(a => { if ($(a.hash).getBoundingClientRect().top < innerHeight * .5) here = a.hash; });
   navs.forEach(a => a.setAttribute('aria-current', a.hash === here));
@@ -173,7 +175,7 @@ async function start() {
     const { createStage } = await import('./scene.js');
     stage = createStage(canvas);
   } catch (err) { console.warn('3D is off:', err); document.documentElement.classList.add('flat'); return; }
-  const fit = () => stage.resize(canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio, canvas.clientWidth < 700 ? 2 : 1.6));
+  const fit = () => stage.resize(canvas.clientWidth, canvas.clientHeight, Math.min(devicePixelRatio, canvas.clientWidth < 700 ? 2 : 1.6), innerWidth < 860 ? $('.pick').offsetTop - 6 : 0);
   fit(); addEventListener('resize', fit);
   const s = read(); let last = performance.now(), clock = 0;
   (function tick(now) {

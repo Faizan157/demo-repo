@@ -1,10 +1,9 @@
 // The 3D journey: raw materials -> filled bottle -> line-up -> close look.
 // Every pose is a pure function of scroll, so it runs backwards just as well.
 import * as T from '../vendor/three.module.min.js';
-import { toCreasedNormals, mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { SCENTS, LOGO } from './data.js';
 
-const N = SCENTS.length, PER_ROW = 26, STEP = .64, SPAN = PER_ROW * STEP;
+const N = SCENTS.length, COUNT = 28, STEP = .6, SPAN = COUNT * STEP;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const mix = (a, b, t) => a + (b - a) * t;
 const ramp = (v, a, b) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -12,25 +11,6 @@ const mod = (v, m) => ((v % m) + m) % m;
 export const wrap = d => mod(d + N / 2, N) - N / 2;
 let seed = 7;
 const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-
-/* ---------- light ---------- */
-function studio(renderer) {
-  const s = new T.Scene();
-  s.background = new T.Color('#2a2c26');
-  const box = (color, power, w, h, x, y, z) => {
-    const m = new T.Mesh(new T.PlaneGeometry(w, h),
-      new T.MeshBasicMaterial({ color: new T.Color(color).multiplyScalar(power), side: T.DoubleSide }));
-    m.position.set(x, y, z); m.lookAt(0, 0, 0); s.add(m);
-  };
-  box('#fff4ea', 9, 3, 9, -7, 2, 4);
-  box('#ffd6de', 6, 1.4, 9, 7, 1, 3);
-  box('#ffffff', 7, 9, 3, 0, 8, 1);
-  box('#ffb08a', 3, 8, 3, 0, -7, 3);
-  box('#ffffff', 3, 5, 5, 0, 1, -8);
-  const p = new T.PMREMGenerator(renderer), t = p.fromScene(s, .03).texture;
-  p.dispose();
-  return t;
-}
 
 /* ---------- bottles: path-traced in tools/studio.py, recombined here ----------
    Each picture holds K (light off the glass) on the left and T (light through it)
@@ -75,6 +55,7 @@ void main(){
   vec3 juice = pow(tint, vec3(1. + .9 * side * side * side)) * hi * 1.12;   // deeper where the glass curves away
   float wetted = 1. - smoothstep(brim + .01, brim + .05, p.y);   // never tint the metal
   vec3 c = K + mix(X, juice, .82 * wetted) * dye * glow;              // lit from behind
+  c *= 1. - vec3(.5, .56, .66) * (1. - dye) * smoothstep(.05, .3, lo) * (1. - smoothstep(.75, .97, lo));   // glass edges go dark on a bright page
   float clear = enc(vec3(lo * (1. - dye))).r;                // plain glass lets the page through
   gl_FragColor = vec4(enc(c), 1. - clear);
 }`;
@@ -165,62 +146,50 @@ function bottleFactory() {
   return make;
 }
 
-/* ---------- raw materials ---------- */
-function petalGeo(w, h, curl) {
-  const g = new T.PlaneGeometry(w, h, 8, 8), p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const v = p.getY(i) / h + .5, u = p.getX(i) / w * 2;
-    const x = u * w / 2 * Math.pow(Math.sin(Math.PI * (.1 + .78 * v)), .7);
-    p.setXYZ(i, x, p.getY(i) - Math.abs(u) * h * .06 * v, curl * (u * u * .7 + (v - .4) ** 2 * 1.6));
-  }
-  g.computeVertexNormals(); return g;
-}
-function paint(g, a, b) {            // vertical two-tone, baked to vertex colours
-  g.computeBoundingBox();
-  const { min, max } = g.boundingBox, p = g.attributes.position, c = new Float32Array(p.count * 3), A = new T.Color(a), B = new T.Color(b), k = new T.Color();
-  for (let i = 0; i < p.count; i++) k.lerpColors(A, B, (p.getY(i) - min.y) / (max.y - min.y || 1)).toArray(c, i * 3);
-  g.setAttribute('color', new T.BufferAttribute(c, 3)); return g;
-}
-function flower(a, b, heart, w, l) {
-  const parts = [];
-  for (let i = 0; i < 5; i++) parts.push(paint(petalGeo(w, l, .1), a, b).translate(0, l * .52, 0).rotateZ(i * Math.PI * .4));
-  parts.push(paint(new T.SphereGeometry(.05, 10, 8), heart, heart));
-  return mergeGeometries(parts);
-}
-function slice() {                   // bergamot, cut across
-  const parts = [paint(new T.CylinderGeometry(.27, .27, .06, 32), '#3f8f2a', '#5cad35').rotateX(Math.PI / 2)];
-  for (const side of [1, -1]) {
-    parts.push(paint(new T.CircleGeometry(.245, 32), '#f7fbd8', '#f7fbd8').rotateY(side < 0 ? Math.PI : 0).translate(0, 0, .032 * side));
-    for (let i = 0; i < 8; i++) parts.push(paint(new T.CircleGeometry(.2, 6, i * Math.PI / 4 + .07, Math.PI / 4 - .14), '#a9d83c', '#c9ea62').rotateY(side < 0 ? Math.PI : 0).translate(0, 0, .036 * side));
-  }
-  return mergeGeometries(parts);
-}
-function rawGeos() {
-  const chip = new T.BoxGeometry(.2, .52, .13, 2, 5, 2), p = chip.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const n = Math.sin(p.getX(i) * 31 + p.getY(i) * 17) * .035;
-    p.setXYZ(i, p.getX(i) * (1 + p.getY(i) * .6) + n, p.getY(i) + n, p.getZ(i) + n * .7);
-  }
-  const thread = i => paint(new T.TubeGeometry(new T.CatmullRomCurve3([
-    new T.Vector3(i * .05, -.3, 0), new T.Vector3(i * .09 + .05, -.08, .04), new T.Vector3(i * .02 - .04, .14, 0), new T.Vector3(i * .13, .33, .05)]), 16, .017, 6), '#ff9a1a', '#c41205');
-  return [
-    paint(petalGeo(.5, .54, .34), '#f0506f', '#a80a2c'),
-    paint(toCreasedNormals(chip, .5), '#4a1f0c', '#a65a2a'),
-    mergeGeometries([thread(-1), thread(0), thread(1)]),
-    flower('#ffc4d3', '#fffaf5', '#e9b63e', .27, .3),
-    slice(),
-  ];
+/* ---------- raw materials ----------
+   Photographs, cut out by tools/photos.py into 3 x 3 sheets, on gently curved cards.
+   Distance from the focal plane picks a blurrier mip, which reads as depth of field. */
+const RAW = [['rose', .74], ['oud', .84], ['saffron', .8], ['magnolia', .96], ['bergamot', .8]];
+const RAW_VERT = `
+attribute float cell; varying vec2 u; varying float z, tilt; uniform vec3 shift;
+void main(){
+  u = (uv + vec2(mod(cell, 3.), 2. - floor(cell / 3.))) / 3.;
+  vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.);
+  z = (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).z; tilt = normalize(mat3(instanceMatrix) * normal).y;
+  w.xyz += shift * (1. + max(0., w.z) * .5);
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+const RAW_FRAG = `
+varying vec2 u; varying float z, tilt; uniform sampler2D map; uniform float side, soft, fade;
+void main(){
+  if (side != 0. && z * side < 0.) discard;             // one pass behind the bottle, one in front
+  vec4 c = texture2D(map, u, min(clamp(abs(z - .15) - .5, 0., 2.) * 1.2 + soft, 3.1));
+  if (c.a < .004) discard;
+  gl_FragColor = soft > 1. ? vec4(vec3(.3, .17, .07) * c.a, c.a) * .3 * fade : vec4(c.rgb * (.97 + .11 * tilt), c.a) * fade;
+}`;
+function rawRow(r, bits) {
+  const [name, size] = RAW[r], g = new T.PlaneGeometry(size, size, 6, 6), p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setZ(i, -.5 * (p.getX(i) ** 2 + .6 * p.getY(i) ** 2));
+  g.computeVertexNormals();
+  g.setAttribute('cell', new T.InstancedBufferAttribute(new Float32Array(bits.map((_, i) => (i * 4 + r) % 9)), 1));
+  const map = loader.load(new URL(`../assets/raw/${name}.webp`, import.meta.url).href);
+  map.colorSpace = T.NoColorSpace; map.premultiplyAlpha = true; map.anisotropy = 4;
+  const set = (side, soft, order, shift) => {
+    const m = new T.InstancedMesh(g, new T.ShaderMaterial({ vertexShader: RAW_VERT, fragmentShader: RAW_FRAG, side: T.DoubleSide,
+      transparent: true, depthWrite: false, depthTest: false, premultipliedAlpha: true,
+      uniforms: { map: { value: map }, side: { value: side }, soft: { value: soft }, fade: { value: 1 }, shift: { value: new T.Vector3(...shift) } } }), COUNT);
+    m.frustumCulled = false; m.renderOrder = order; return m;
+  };
+  const back = set(-1, 0, 2, [0, 0, 0]), front = set(1, 0, 6, [0, 0, 0]), shade = set(0, 2.6, -3, [.2, -.3, 0]);
+  front.instanceMatrix = shade.instanceMatrix = back.instanceMatrix;
+  return { back, front, shade, all: [back, front, shade] };
 }
 
 /* ---------- stage ---------- */
 export function createStage(canvas, { still = false } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: still });
-  renderer.toneMapping = T.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.05;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(30, 1, .1, 60);
   cam.position.z = 12;
-  scene.environment = studio(renderer);
-  const key = new T.DirectionalLight('#fff1e4', 1.6); key.position.set(-4, 5, 6); scene.add(key);
 
   const make = bottleFactory(), bottles = SCENTS.map(make);
   bottles.forEach(b => scene.add(b));
@@ -233,34 +202,35 @@ export function createStage(canvas, { still = false } = {}) {
   const pool = (color, w, h, order) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: shTex, color, transparent: true, depthWrite: false, toneMapped: false })); m.renderOrder = order; scene.add(m); return m; };
   const shadows = SCENTS.map(s => { const w = SHAPES[s.shape].inner; return [pool('#1a0f08', w * 3.4, .3, -2), pool(s.liquid, w * 4.6, .5, -1)]; });
 
-  const rawMat = [.45, .75, .5, .5, .5].map(r => new T.MeshStandardMaterial({ vertexColors: true, roughness: r, side: T.DoubleSide }));
-  const rows = rawGeos().map((g, r) => { const m = new T.InstancedMesh(g, rawMat[r], PER_ROW * 2); m.frustumCulled = false; scene.add(m); return m; });
-  const bits = rows.map(() => Array.from({ length: PER_ROW * 2 }, (_, i) => ({
-    x: Math.floor(i / 2) * STEP + (i % 2) * STEP / 2 + rnd() * .22, y: (rnd() - .5) * .42, z: (rnd() - .5) * 1.5,
-    rx: rnd() * 6.3, ry: rnd() * 6.3, rz: rnd() * 6.3, s: .72 + rnd() * .5, late: rnd(), a: rnd() * 6.3, v: .4 + rnd() })));
+  // far to near, so nearer pieces paint over farther ones
+  const bits = RAW.map(() => Array.from({ length: COUNT }, (_, i) => ({
+    x: i * STEP * 5 % SPAN + rnd() * .3, y: (rnd() - .5) * .46, z: mix(-1.5, 1.5, i / (COUNT - 1)),
+    rx: (rnd() - .5) * 1.1, ry: (rnd() - .5) * 1.1, rz: rnd() * 6.3, s: .74 + rnd() * .42, late: rnd(), a: rnd() * 6.3, v: .4 + rnd() })));
+  const rows = bits.map((b, r) => { const m = rawRow(r, b); scene.add(...m.all); return m; });
 
   const dummy = new T.Object3D();
-  let vw = 1, vh = 1;                 // world units visible at z = 0
-  function resize(w, h, dpr) {
+  let vw = 1, vh = 1, ground = null;  // world units visible at z = 0; where the line-up stands
+  function resize(w, h, dpr, floor) { // floor: page y the centre bottle must stay above
     renderer.setPixelRatio(dpr); renderer.setSize(w, h, false);
     cam.aspect = w / h; cam.updateProjectionMatrix();
     vh = 2 * 12 * Math.tan(Math.PI / 12); vw = vh * cam.aspect;
+    ground = floor ? vh / 2 - floor / h * vh : null;
   }
   const spacing = () => clamp(vw * .19, 1.12, 1.95);
 
   /* f: film 0..1, k: line-up -> close look 0..1, q: close look 0..1, cur: carousel position */
   function frame({ f, k, q, cur, time }) {
-    const narrow = vw < 5, gather = f => ramp(f, .16, .5);
-    const active = mod(Math.round(cur), N), rise = ramp(f, .16, .36), level = ramp(f, .36, .64), capT = ramp(f, .62, .74);
+    const narrow = vw < 5, gather = ramp(f, .07, .44);
+    const active = mod(Math.round(cur), N), rise = ramp(f, .05, .27), level = ramp(f, .34, .62), capT = ramp(f, .6, .74);
     const spread = ramp(f, .8, .97);
 
     bottles.forEach((b, i) => {
       const d = wrap(i - cur), ad = Math.abs(d), on = i === active;
       // line-up pose
       const lx = d * spacing(), ls = (narrow ? .8 : .98) - Math.min(ad, 1) * .24 - Math.max(0, ad - 1) * .1;
-      const edge = 1 - ramp(ad, 2.15, 2.5), ly = .5 - ls * .1 + ad * .05;
+      const edge = 1 - ramp(ad, 2.15, 2.5), ly = (ground === null ? .5 - .098 : Math.min(1.25, ground + 1.1 * .8)) + Math.min(ad, 1) * .07;
       // film pose
-      const fy = mix(-6, narrow ? -.1 : -.45, rise), fs = narrow ? 1 : 1.4;
+      const fs = narrow ? 1 : 1.4, fy = mix(-6, narrow ? -.12 : -.45, rise);
       let x = mix(0, lx, spread), y = mix(fy, ly, spread), z = mix(0, -ad * .9, spread), s = mix(fs, ls, spread) * mix(1, edge, spread);
       let ry = ramp(f, .77, .9) * Math.PI * 2 - d * (SCENTS[i].shape === 'square' ? .11 : .3) * spread, rz = 0;
       if (!on) s *= ramp(f, .8, .88);
@@ -277,44 +247,53 @@ export function createStage(canvas, { still = false } = {}) {
       b.visible = s > .01;
       b.position.set(x, y + bob, z); b.scale.setScalar(Math.max(s, .001)); b.rotation.set(0, 0, rz);
       if (b.visible) b.userData.pose(ry, on ? level : 1, on ? capT : 1);
-      const o = spread * (1 - ramp(k, 0, .4)) * edge * (b.userData.ready ? 1 : 0);
+      const o = Math.max(spread, on ? ramp(rise, .8, 1) : 0) * (1 - ramp(k, 0, .4)) * edge * (b.userData.ready ? 1 : 0);
       shadows[i].forEach((m, j) => {
         m.visible = o > .01; m.material.opacity = o * (j ? .55 : .6);
         m.position.set(x, y - (j ? 1.16 : 1.1) * s, z - .1 - j * .05); m.scale.setScalar(Math.max(s, .001));
       });
     });
 
-    const g = gather(f), orbit = ramp(q, .72, .86) * (k > .99 ? 1 : 0);
+    const g = gather, orbit = ramp(q, .72, .86) * (k > .99 ? 1 : 0);
+    const idle = spread * (1 - ramp(k, 0, .5)) * clamp(1.6 - 3.6 * Math.abs(cur - Math.round(cur)));
     rows.forEach((m, r) => {
-      const rowY = (narrow ? 2.05 : 2.2) - r * (narrow ? .72 : .78), dir = r % 2 ? -1 : 1;
-      m.visible = g < 1 || (orbit > 0 && r === active);
-      if (!m.visible) return;
-      const drift = still ? 0 : time * .06;
+      const rowY = (narrow ? 2.05 : 2.2) - r * (narrow ? .72 : .78), dir = r % 2 ? -1 : 1, mine = r === active;
+      const on = g < 1 || (mine && (orbit > 0 || idle > .01));
+      m.all.forEach(x => { x.visible = on; });
+      if (!on) return;
+      m.shade.visible = g < .8; m.shade.material.uniforms.fade.value = 1 - ramp(g, 0, .7);
+      m.back.material.uniforms.fade.value = m.front.material.uniforms.fade.value = g < 1 ? 1 : Math.max(idle, orbit);
+      const drift = still ? 0 : time * .07;
       bits[r].forEach((b, i) => {
-        const spinT = time * .25 * b.v;
-        if (g < 1) {
+        const sway = Math.sin(time * .5 * b.v + b.a), turn = time * .12 * (b.v - .9);
+        if (g < 1) {                  // drifting in rows, then pulled into the neck
           const t = clamp(g * 1.6 - b.late * .6), e = t * t * (3 - 2 * t);
-          const hx = mod(b.x + dir * (f * 7 + drift), SPAN) - SPAN / 2, hy = rowY + b.y;
+          const hx = mod(b.x + dir * (f * 5 + drift), SPAN) - SPAN / 2, hy = rowY + b.y + sway * .04;
           const ang = b.a + e * 9, rad = mix(2.6, .02, e), near = ramp(t, 0, .55);
           dummy.position.set(mix(hx, Math.cos(ang) * rad, near), mix(hy, mix(2.6, .95, e), near), mix(b.z, Math.sin(ang) * rad * .7, near));
           dummy.scale.setScalar(Math.max(.001, b.s * (1 - ramp(t, .72, 1))));
-          dummy.rotation.set(b.rx + spinT + e * 5, b.ry + f * 6, b.rz + spinT * .6);
-        } else {
-          const ang = b.a + q * 9 + time * .12, rad = (narrow ? 1.15 : 1.9) + b.z * .35 + (1 - orbit) * 3;
-          dummy.position.set(Math.cos(ang) * rad, (narrow ? .7 : 0) + b.y * 5 + Math.sin(ang) * .5, Math.sin(ang) * rad * .8);
+          dummy.rotation.set(b.rx + sway * .25, b.ry + Math.sin(f * 9 + b.a) * .5, b.rz + turn + e * 5);
+        } else if (k < .99) {         // a few pieces of the chosen scent hang around the line-up
+          const side = i % 2 ? 1 : -1, n = i >> 1, show = i < 12 && i % 4 < 2;
+          dummy.position.set(side * vw * (.2 + .36 * ((n * .37 + .1) % 1)), (2.15 - n * .5) + (1 - idle) * .8 + sway * .12 + k * 3, n % 4 === 0 ? 1.7 : -1.6 - n * .12);
+          dummy.scale.setScalar(show ? b.s * mix(.6, n % 4 === 0 ? 1.25 : 1, idle) : .001);
+          dummy.rotation.set(b.rx + sway * .3, b.ry, b.rz + turn);
+        } else {                      // circling the bottle at the end
+          const ang = b.a + q * 9 + time * .12, rad = (narrow ? 1.15 : 1.9) + b.z * .2 + (1 - orbit) * 3;
+          dummy.position.set(Math.cos(ang) * rad, (narrow ? .7 : 0) + b.y * 6 + Math.sin(ang) * .5, Math.sin(ang) * rad * .8);
           dummy.scale.setScalar(Math.max(.001, i % 3 ? b.s * orbit * .85 : .001));
-          dummy.rotation.set(b.rx + spinT, b.ry + spinT, b.rz);
+          dummy.rotation.set(b.rx + sway * .3, b.ry, b.rz + turn);
         }
-        dummy.updateMatrix(); m.setMatrixAt(i, dummy.matrix);
+        dummy.updateMatrix(); m.back.setMatrixAt(i, dummy.matrix);
       });
-      m.instanceMatrix.needsUpdate = true;
+      m.back.instanceMatrix.needsUpdate = true;
     });
     renderer.render(scene, cam);
   }
   // one bottle alone, used by tools/render-bottles.mjs for the shop pictures
   async function portrait(i) {
     await make.ready();
-    rows.forEach(m => { m.visible = false; }); shadows.flat().forEach(m => { m.visible = false; });
+    rows.forEach(m => m.all.forEach(x => { x.visible = false; })); shadows.flat().forEach(m => { m.visible = false; });
     bottles.forEach((b, j) => { const k = 5.9 / 3.1; b.visible = i === j; b.position.set(0, -2.95 + 1.1 * k, 0); b.scale.setScalar(k); b.rotation.set(0, 0, 0); b.userData.pose(0, 1, 1); });
     await new Promise(r => setTimeout(r, 400));
     renderer.render(scene, cam);
