@@ -12,7 +12,7 @@ from PIL import Image
 from scipy import ndimage as nd
 src, out = sys.argv[1], os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets')
 os.makedirs(out + '/raw', exist_ok=True); os.makedirs(out + '/bg', exist_ok=True)
-CELL, PAD = 340, 30
+CELL, PAD = 440, 38
 
 def load(n): return Image.open(glob.glob(f'{src}/{n}.*')[0]).convert('RGB')
 
